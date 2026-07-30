@@ -197,7 +197,7 @@ ATEerror_t at_deui_set(const char *param)
 /************** 			AT+FDR		 **************/
 ATEerror_t at_fdr_run(const char *param)
 {
-	upLink_flash_clear(sys.list);
+
 	HAL_FLASHEx_DATAEEPROM_Unlock();
 	HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,EEPROM_USER_START_FDR_FLAG,0x01);//store fdr_flag
 	HAL_FLASHEx_DATAEEPROM_Lock();
@@ -498,28 +498,6 @@ ATEerror_t at_cfm_set(const char *param)
 	
   return AT_OK;
 }
-/************** 			AT+CUM		 **************/
-ATEerror_t at_cum_get(const char *param)
-{
-	if(keep)
-		printf(AT CUM"=");
-	printf("%c\r\n",sys.cum_flag);
-  return AT_OK;
-}
-
-ATEerror_t at_cum_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	uint8_t cum = param[(pos-param)+1];
-	if(cum != '0' && cum != '1')
-	{
-		return AT_PARAM_ERROR;
-	}
-	
-	sys.cum_flag = cum;
-	
-  return AT_OK;
-}
 /************** 			AT+RXDL		 **************/
 ATEerror_t at_rxdl_set(const char *param)
 {
@@ -607,24 +585,6 @@ ATEerror_t at_weight_GapValue_get(const char *param)
   return AT_OK;		
 }
 
-/************** 			AT+CDP		**************/
-ATEerror_t at_cdp_run(const char *param)
-{
-	printList(sys.list);
-	return AT_OK;
-}
-
-ATEerror_t at_cdp_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	uint8_t cdp = param[(pos-param)+1];
-	if(cdp != '0')
-	{
-		return AT_PARAM_ERROR;
-	}
-	upLink_flash_clear(sys.list);
-	return AT_OK;
-}
 
 /************** 			AT+EXT		**************/
 ATEerror_t at_ext_get(const char *param)
@@ -832,7 +792,7 @@ void config_Set(void)
 	general_parameters[0]=sys.pwd[0]<<24 | sys.pwd[1]<<16 	| sys.pwd[2]<<8 | sys.pwd[3];
 	general_parameters[1]=sys.pwd[4]<<24 | sys.pwd[5]<<16 	| sys.pwd[6]<<8 | sys.pwd[7];
 	general_parameters[2]=sys.mod<<24    | sys.tdc;
-	general_parameters[3]=sys.inmod<<24  | sys.protocol<<16 | sys.cfm<<8 		| sys.cum_flag;
+	general_parameters[3]=sys.inmod<<24  | sys.protocol<<16 | sys.cfm<<8 ;
 	general_parameters[4]=sys.rxdl<<16   | sys.power_time;
 	general_parameters[5]=(int)(sensor.GapValue *10000);
 	general_parameters[6]=sensor.exit_count;
@@ -919,9 +879,7 @@ void config_Get(void)
 	if(sys.cfm != '0' && sys.cfm != '1')
 		sys.cfm = '0';
 	
-	sys.cum_flag = FLASH_read(add+12) & 0x000000FF;	
-	if(sys.cum_flag != '0' && sys.cum_flag != '1')
-		sys.cum_flag = '0';
+
 	
 	sys.power_time = FLASH_read(add+16)    & 0x0000FFFF;	
 	sys.rxdl       = FLASH_read(add+16)>>16& 0x0000FFFF;

@@ -813,26 +813,6 @@ case _AT_CFUNOFF:{
 				  *task = _AT_IDLE;
 				  My_AlarmInit(sys.tdc,0);					
 					user_main_printf("Turn off the module receiving and sending RF function.");
-          RTC_TimeTypeDef RTC_TimeStructure;
-          RTC_DateTypeDef RTC_DateStructure;
-          HAL_RTC_GetTime(&RtcHandle, &RTC_TimeStructure, RTC_FORMAT_BIN);
-          HAL_RTC_GetDate(&RtcHandle, &RTC_DateStructure, RTC_FORMAT_BIN);	
-
-	        struct tm stm;  
-	        int iY, iM, iD, iH, iMin, iS;  	
-        	memset(&stm,0,sizeof(stm));  
-
-	        stm.tm_year=2000+RTC_DateStructure.Year-1900;  
-         	stm.tm_mon=RTC_DateStructure.Month-1;  
-        	stm.tm_mday=RTC_DateStructure.Date;  
-        	stm.tm_hour=RTC_TimeStructure.Hours;  
-        	stm.tm_min=RTC_TimeStructure.Minutes;  
-        	stm.tm_sec=RTC_TimeStructure.Seconds;  
-        	sensor.time_stamp = mktime(&stm);	
-	        user_main_debug("time_stamp:%d",sensor.time_stamp);
-			  	txPayLoadDeal(&sensor,sys.list);		
-			    sys.list = upLink_fail_write(sys.list);
-		     	sys.list_flag =1;	
 				}
 				else
 				{
@@ -950,10 +930,10 @@ case _AT_UPLOAD_START:{
 				else if(sys.protocol == UDP_PRO)	{*task=_AT_UDP_SEND;}
 				else if(sys.protocol == MQTT_PRO)	{*task=_AT_MQTT_Config;}
 				else if(sys.protocol == TCP_PRO)	{*task=_AT_TCP_OPEN;tcp_flags=1;}
-				if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
-				user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
-				txPayLoadDeal(&sensor,sys.list);
-				memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
+			if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
+			user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
+			txPayLoadDeal(&sensor);
+			memset((char*)nb.usart.data,0,sizeof(nb.usart.data));
 			}
 			break;
 /***************************************************COAP******************************************************************************/
@@ -1436,19 +1416,13 @@ case _AT_UPLOAD_END:
 			break;
 
 case _AT_UPLOAD_SUCC:
-			if(sys.list_flag ==1)	
-				upLink_flash_clear(sys.list);
 			*task = _AT_UPLOAD_END;
 			user_main_printf("Send complete");
-			sys.list_flag =0;
 			break;
 
 case _AT_UPLOAD_FAIL:
 			user_main_printf("Failed to send");			
-			sys.list = upLink_fail_write(sys.list);
-			user_main_printf("Saving data...");
 			*task = _AT_UPLOAD_END;
-			sys.list_flag =1;
 			break;
 
 case _AT_NRB:{

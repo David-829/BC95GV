@@ -43,7 +43,7 @@
 #define WEIGAP     "+WEIGAP"
 #define CDP     	 "+CDP"
 #define LDATA      "+LDATA"
-#define CUM      	 "+CUM" 		//Cache upload mechanism
+
 #define GETSENSORVALUE      "+GETSENSORVALUE"
 #define FBAND      "+FBAND" 	//Automatically modify the frequency band
 #define DNSCFG     "+DNSCFG"	//DNS Server
@@ -114,8 +114,7 @@ ATEerror_t at_pro_set(const char *param);
 ATEerror_t at_pro_get(const char *param);
 ATEerror_t at_cfm_set(const char *param);
 ATEerror_t at_cfm_get(const char *param);
-ATEerror_t at_cum_set(const char *param);
-ATEerror_t at_cum_get(const char *param);
+
 ATEerror_t at_rxdl_set(const char *param);
 ATEerror_t at_rxdl_get(const char *param);
 
@@ -389,17 +388,6 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_cfm_set,
     .run = at_return_error,
   },
-			/** AT+CUM **/	
-	{
-    .string = AT CUM,
-		.size_string = sizeof(CUM) - 1,
-#ifndef NO_HELP
-    .help_string = AT CUM "     : Get or Set cache upload mechanism (0: Off 1: On)",
-#endif
-    .get = at_cum_get,
-    .set = at_cum_set,
-    .run = at_return_error,
-  },
 			/** AT+RXDL **/	
 	{
     .string = AT RXDL,
@@ -443,17 +431,6 @@ static const struct ATCommand_s ATCommand[] =
     .get = at_ext_get,
     .set = at_ext_set,
     .run = at_return_error,
-  },
-			/** AT+CDP **/	
-	{
-    .string = AT CDP,
-		.size_string = sizeof(CDP) - 1,
-#ifndef NO_HELP
-    .help_string = AT CDP "     : Read or Clear cached data",
-#endif
-    .get = at_return_error,
-    .set = at_cdp_set,
-    .run = at_cdp_run,
   },
 	/** AT+FBAND **/	
 	{

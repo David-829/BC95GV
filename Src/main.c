@@ -149,7 +149,7 @@ int main(void)
 	config_Get();
 	reboot_information_print();
 	product_information_print();
-	List_Init(sys.list);
+
 	led_on(1000);
 	HAL_Delay(3000);
 	HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
