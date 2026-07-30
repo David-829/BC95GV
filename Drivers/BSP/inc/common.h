@@ -37,7 +37,7 @@
  * @retval None
  */
 
-#define AT_VERSION_STRING 	"v1.3.4"
+#define AT_VERSION_STRING 	"v1.3.5"
 #define stack 							"D-BC95-003"
 
 #define COAP_PRO  0x01
@@ -143,6 +143,7 @@ void new_firmware_update(void);
 void shtDataINIT(void);
 void shtDataWrite(void);
 uint8_t is_ipv4_addr(char *ip);
+uint8_t is_ipv6_addr(char *ip);
 char* Int2String(int num,char *str);
 void shtDataPrint(void);
 void shtDataClear(void);

@@ -212,11 +212,6 @@ ATEerror_t at_servaddr_get(const char *param)
 
 ATEerror_t at_servaddr_set(const char *param)
 {
-	if(strchr(param,':') != NULL) 
-	{
-		return AT_PARAM_ERROR;
-	}
-	
 	char* pos = strchr(param,'=');
 	if(strlen(param) - (pos-param)-1 >69)
 	{

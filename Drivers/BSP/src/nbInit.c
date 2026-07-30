@@ -883,9 +883,15 @@ case _AT_QDNSCFG:{
 			}
 			break;
 case _AT_QDNS:{
-				if(is_ipv4_addr((char*)user.add) == 0)
+				if((is_ipv4_addr((char*)user.add) == 1) || (is_ipv6_addr((char*)user.add) == 1))
 				{
-					dns_id_flags=1;
+					dns_id_flags=0;
+					*task = _AT_UPLOAD_START;
+					user_main_printf("No DNS resolution required");
+				}
+				else  
+				{			
+										dns_id_flags=1;
 					NB_TaskStatus nbtask_state = NBTask[_AT_QDNS].run(NULL);
 					if(nbtask_state == NB_CMD_SUCC)
 					{
@@ -894,12 +900,6 @@ case _AT_QDNS:{
 						nb.dns_flag = running;
 						nb.uplink_flag = no_status;
 					}
-				}
-				else  
-				{
-					dns_id_flags=0;
-					*task = _AT_UPLOAD_START;
-					user_main_printf("No DNS resolution required");
 				}
 			}
 			break;

@@ -46,12 +46,22 @@ NB_TaskStatus nb_MQTT_open_run(const char* param)
 NB_TaskStatus nb_MQTT_open_set(const char* param)
 {
 	memset(buff,0,sizeof(buff));
+	if(strlen((char*)user.add_ip)!=0)
+	{
 	char* pos = strchr((char*)user.add_ip,',');
-	
 	strcat(buff,AT QMTOPEN "=0,\"");
 	memcpy(buff+strlen(buff),user.add_ip,(pos-(char*)user.add_ip));
 	strcat(buff,"\"");
 	strcat(buff,(char*)&user.add_ip[(pos-(char*)user.add_ip)]);
+	}
+	else
+	{
+	char* pos = strchr((char*)user.add,',');
+	strcat(buff,AT QMTOPEN "=0,\"");
+	memcpy(buff+strlen(buff),user.add,(pos-(char*)user.add));
+	strcat(buff,"\"");
+	strcat(buff,(char*)&user.add[(pos-(char*)user.add)]);	
+	}
 	strcat(buff,"\n");
 	
 	NBTask[_AT_MQTT_OPEN].ATSendStr = buff;
@@ -125,7 +135,7 @@ NB_TaskStatus nb_MQTT_sub_set(const char* param)
 	memset(buff,0,sizeof(buff));
 	strcat(buff,AT QMTSUB"=0,1,\"");
 	strcat(buff,(char*)user.subtopic);
-	strcat(buff,(char*)"\",2\n");
+	strcat(buff,(char*)"\",0\n");
 	
 	NBTask[_AT_MQTT_SUB].ATSendStr  = buff;
 	NBTask[_AT_MQTT_SUB].len_string = strlen(NBTask[_AT_MQTT_SUB].ATSendStr);
@@ -156,7 +166,7 @@ NB_TaskStatus nb_MQTT_pub_run(const char* param)
 NB_TaskStatus nb_MQTT_pub_set(const char* param)
 {
 	memset(buff,0,sizeof(buff));
-	strcat(buff,AT QMTPUB"=0,1,2,0,\"");
+	strcat(buff,AT QMTPUB"=0,0,0,0,\"");
 	strcat(buff,(char*)user.pubtopic);
 	strcat(buff,(char*)"\"\n");
 	
@@ -267,6 +277,14 @@ NB_TaskStatus nb_MQTT_uri_run(const char* param)
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_SUB_SUCC;	
 	}
 	else if(strstr((char*)nb.usart.data,QMTPUB": 0,1,0") != NULL)
+	{
+		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_PUB_SUCC;
+	}
+	else if(strstr((char*)nb.usart.data,QMTSUB": 0,1,0,0") != NULL)
+	{
+		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_SUB_SUCC;	
+	}
+	else if(strstr((char*)nb.usart.data,QMTPUB": 0,0,0") != NULL)
 	{
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_PUB_SUCC;
 	}

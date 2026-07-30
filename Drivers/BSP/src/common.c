@@ -1,8 +1,10 @@
 #include "common.h"
 #include "nbInit.h"
-
+#include "gpio.h"
+#include "time.h"
+#include <time.h>
 static uint8_t sys_pwd[10]={0};
-static char sensor_data[800]={0};
+static char sensor_data[2500]={0};
 uint8_t alarm_flags=0;
 float hum_value=0.0;
 float tem_value=0.0;
@@ -173,61 +175,52 @@ void txPayLoadDeal(SENSOR* Sensor)
 	Sensor->humSHT = 0;
 	Sensor->temSHT = 0;
 	Sensor->batteryLevel_mV = getVoltage();
-
-	sprintf(Sensor->data+strlen(Sensor->data), "%c", 'f');
-	for(int i=0;i<strlen((char*)user.deui);i++)
-		sprintf(Sensor->data+strlen(Sensor->data), "%c",  user.deui[i]);
-
-	sprintf(Sensor->data+strlen(Sensor->data), "%.4x",  string_touint());
-	sprintf(Sensor->data+strlen(Sensor->data), "%.4x", Sensor->batteryLevel_mV);
-	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->singal);
-	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", sys.mod-0x30);
-
-	if(sys.mod == model1)
-	{
-		Sensor->temDs18b20_1 = (int)(DS18B20_GetTemp_SkipRom(1)*10);
-		Sensor->adc0 = ADCModel(ADC_CHANNEL_0);
-		
-#ifdef SHT2x
+	
+	#ifdef SHT2x
 			sht20Data();
 #elif SHT3x
 			sht31Data();
 #endif
-		
-		sprintf(Sensor->data+strlen(Sensor->data), "%c", (Sensor->temDs18b20_1>=0)?'0':'F');
-		sprintf(Sensor->data+strlen(Sensor->data), "%.3x",(Sensor->temDs18b20_1>=0)?Sensor->temDs18b20_1:Sensor->temDs18b20_1*(-1));
-		
-		if(sys.inmod =='0')
-			sprintf(Sensor->data+strlen(Sensor->data), "%.2x", HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_12));
-		else
-			sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->exit_state);
-		
-		sprintf(Sensor->data+strlen(Sensor->data), "%.4x", Sensor->adc0);
-//		sprintf(Sensor->data+strlen(Sensor->data), "%c", (Sensor->temSHT>=0)?'0':'F');
-//		sprintf(Sensor->data+strlen(Sensor->data), "%.3x", (Sensor->temSHT>=0)?Sensor->temSHT:Sensor->temSHT*(-1));
-    sprintf(Sensor->data+strlen(Sensor->data), "%.4x", (Sensor->temSHT)&0xFFFF);		
-		sprintf(Sensor->data+strlen(Sensor->data), "%.4x", Sensor->humSHT);
-	}
-	else
-	{
-		strcat(Sensor->data,"FFFFFFFF");
-	}
 	
-	sprintf(Sensor->data+strlen(Sensor->data), "%.8x", Sensor->time_stamp);
-
-
+	strcat(Sensor->data,(char*)"{\"imei\":\"");
+	for(int i=0;i<strlen((char*)user.deui);i++)
+	sprintf(Sensor->data+strlen(Sensor->data), "%c",  user.deui[i]);
+	strcat(Sensor->data,(char*)"\"");	
+		sprintf(Sensor->data+strlen(Sensor->data), ",\n\r\"tem\":%.2f,\"hum\":%.2f,\"bat\":%.2f,\"signal\":%d",tem_value,hum_value,Sensor->batteryLevel_mV/1000.0,nb.singal);	
+	
 		int num = sys.sht_seq;
+   	int16_t tem_log,hum_log;
+		time_t rawtime;
+		struct tm *info;
+		strcat(Sensor->data,(char*)",\n\r\"data\": [");
 		for(uint8_t i=0;i<sys.sht_noud;i++)
 		{
 			num--;
 			if(num<0)
 				num=32+num;
-			uint32_t r_time=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+num*0x04);			
+			uint32_t r_time=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+num*0x04);		
+	    rawtime = r_time;	
+      info = localtime( &rawtime );			
+      char mini[80];
+			memset(mini,0,sizeof(mini));
+			strftime(mini, 80, "%Y-%m-%dT%H:%M:%SZ", info);
+			sprintf(mini,"%s",mini);	
+		  for(uint8_t k=0;k<sizeof(mini);k++)
+     {			
+		  if (mini[k] == ' ')
+        mini[k] = '/';	
+      else if (mini[k] == '\n')		
+        mini[k] = '\0';				
+	   }			
 			uint32_t r_sht_data=*(__IO uint32_t *)(EEPROM_SHT_START_ADD+num*0x04);
-			sprintf(Sensor->data+strlen(Sensor->data), "%.4x", (r_sht_data>>16)&0xFFFF);
-			sprintf(Sensor->data+strlen(Sensor->data), "%.4x", r_sht_data&0xFFFF);
-			sprintf(Sensor->data+strlen(Sensor->data), "%.8x", r_time);			
-		}
+				tem_log = ((r_sht_data>>16)&0xFFFF);
+			  hum_log = (r_sht_data&0xFFFF);	
+		 sprintf(Sensor->data+strlen(Sensor->data),"\n{\"ts\":\"%s\",\"tem\":%.2f,\"hum\":%.2f},",mini,(float)tem_log/10.0,(float)hum_log/10.0);	
+		}		
+		sprintf(Sensor->data+strlen(Sensor->data)-1,"]\n\r}");	
+		if(strlen(Sensor->data)%2!=0)
+			strcat(Sensor->data,(char*)"\n");		 
+		
 		
 	Sensor->data_len = strlen(Sensor->data)/2;
 	
@@ -474,6 +467,37 @@ uint8_t is_ipv4_addr(char *ip)
 	
 	return 1;
 }
+
+uint8_t is_ipv6_addr(char *ip)
+{
+	if (ip == NULL || ip[0] == '\0' || strstr(ip,"NULL")!=NULL) 
+		return 2;//Parameter error 
+	
+	char *p=strrchr(ip,',');	
+	if(p==NULL)
+		return 2;//Parameter error 
+	
+	char add_buf[60]={0};
+	memcpy(add_buf,ip,p-(char*)user.add);	
+	
+	int len=strlen(add_buf);
+	int count=0;
+	for(int i=0;i<len;i++)
+	{
+	  if(add_buf[i]==':')
+		{
+		   count++;
+			continue;
+		}
+		if((add_buf[i] >='0' && add_buf[i] <='9') || (add_buf[i] >='a' && add_buf[i] <='f') || (add_buf[i] >='A' && add_buf[i] <='F'))
+			continue;
+		else
+			return 0;
+	}
+ if(count==7)
+	return 1;
+}
+
 char* Int2String(int num,char *str)
 {
     int i = 0;
