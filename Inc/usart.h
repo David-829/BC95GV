@@ -34,7 +34,7 @@ extern "C" {
 
 extern UART_HandleTypeDef hlpuart1;
 extern UART_HandleTypeDef huart2;
-extern UART_HandleTypeDef huart5;
+
 /* USER CODE BEGIN Private defines */
 #define RXSIZE 1
 /* Serial 2 switch control */
@@ -46,7 +46,7 @@ void My_UARTEx_StopModeWakeUp(UART_HandleTypeDef* uartHandle);
 
 void MX_LPUART1_UART_Init(void);
 void MX_USART2_UART_Init(void);
-void MX_USART5_UART_Init(void);
+
 /* USER CODE BEGIN Prototypes */
 
 #define user_main_printf(format, ...) 	printf("[%d]" format "\r\n",HAL_GetTick(),##__VA_ARGS__)

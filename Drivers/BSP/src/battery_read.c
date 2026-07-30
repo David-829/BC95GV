@@ -45,7 +45,7 @@ uint16_t getVoltage(void)
 {
 	uint16_t measuredLevel = HW_AdcReadChannel( ADC_CHANNEL_VREFINT );
 	uint16_t batteryLevel_mV= (( (uint32_t) VDDA_VREFINT_CAL * (*VREFINT_CAL ) )/ measuredLevel);
-//	user_main_printf("remaining battery =%d mv",batteryLevel_mV);
+	user_main_printf("remaining battery =%d mv",batteryLevel_mV);
 	return batteryLevel_mV;
 }
 

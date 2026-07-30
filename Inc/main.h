@@ -58,33 +58,8 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define LED_RGB_PORT_STATUS   GPIOB
-#define LED_GREEN_STATUS    GPIO_PIN_13
-#define LED_BLUE_STATUS     GPIO_PIN_12
-#define LED_YELLOW_STATUS   GPIO_PIN_14
-#define LED_RED_STATUS      GPIO_PIN_15
-
-#define LED_RGB_PORT_BAT   GPIOA
-#define LED_GREEN_BAT    GPIO_PIN_13
-#define LED_BLUE_BAT     GPIO_PIN_8
-#define LED_YELLOW_BAT   GPIO_PIN_10
-#define LED_RED_BAT      GPIO_PIN_9
-
-
-
-#define GPIO_USERKEY_PORT                GPIOA
-#define GPIO_USERKEY_PIN                 GPIO_PIN_7
-
-/* ---------------------------  DX-BT24_pin definition -------------------------------*/
-#define DX_BT24_CLK_ENABLE()		  __HAL_RCC_GPIOA_CLK_ENABLE()
-#define DX_BT24_PORT          	GPIOA
-#define DX_BT24_RST_PIN    	  	GPIO_PIN_12
-#define DX_BT24_KEY_PIN    	  	GPIO_PIN_11
-#define DX_BT24_STATUS_ENABLE()	  __HAL_RCC_GPIOA_CLK_ENABLE()
-#define DX_BT24_STATUS_PORT     GPIOA
-#define DX_BT24_LINK_PIN    	  GPIO_PIN_5 
-#define DX_BT24_WORK_PIN    	  GPIO_PIN_6
-
+#define LED_Pin GPIO_PIN_8
+#define LED_GPIO_Port GPIOA
 #define Power_5v_Pin GPIO_PIN_5
 #define Power_5v_GPIO_Port GPIOB
 /* USER CODE BEGIN Private defines */

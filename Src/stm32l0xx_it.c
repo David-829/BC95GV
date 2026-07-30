@@ -21,7 +21,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "stm32l0xx_it.h"
-#include "hw_rtc.h"
+#include <stdbool.h>
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 /* USER CODE END Includes */
@@ -60,9 +60,12 @@
 extern DMA_HandleTypeDef hdma_lpuart1_tx;
 extern UART_HandleTypeDef hlpuart1;
 extern UART_HandleTypeDef huart2;
-extern UART_HandleTypeDef huart5;
-//extern RTC_HandleTypeDef hrtc;
-extern RTC_HandleTypeDef RtcHandle;
+extern RTC_HandleTypeDef hrtc;
+extern uint8_t trigger_mode,calc_flag;
+extern bool door_interrupt_status;
+extern uint32_t count_time;
+extern void config_Set(void);
+uint8_t coun_flagss=0;
 /* USER CODE BEGIN EV */
 
 /* USER CODE END EV */
@@ -153,8 +156,7 @@ void RTC_IRQHandler(void)
   /* USER CODE BEGIN RTC_IRQn 0 */
 
   /* USER CODE END RTC_IRQn 0 */
-  HAL_RTC_AlarmIRQHandler(&RtcHandle);
-	HW_RTC_IrqHandler ( );
+  HAL_RTC_AlarmIRQHandler(&hrtc);
   /* USER CODE BEGIN RTC_IRQn 1 */
 
   /* USER CODE END RTC_IRQn 1 */
@@ -168,24 +170,39 @@ void EXTI4_15_IRQHandler(void)
   /* USER CODE BEGIN EXTI4_15_IRQn 0 */
 
   /* USER CODE END EXTI4_15_IRQn 0 */
-  HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_7);	
-    HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_13);
+  HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_13);
+//  HAL_GPIO_EXTI_IRQHandler( GPIO_PIN_14 );
+ if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_14) != RESET) 
+  { 	
+				if((trigger_mode==0)&&((HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14))==0x00))
+				{
+					count_time++;	
+          if(count_time>16777215)
+					{
+						count_time=0;
+					}							
+					coun_flagss=1;
+				}
+				else if((trigger_mode==1)&&((HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14))==0x01))
+				{
+					count_time++;	
+          if(count_time>16777215)
+					{
+						count_time=0;
+					}		
+					coun_flagss=1;
+				}
+//      config_Set();				
+			door_interrupt_status=1;
+	  __HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_14);
+    HAL_GPIO_EXTI_Callback(GPIO_PIN_14);					
+  }
+
   /* USER CODE BEGIN EXTI4_15_IRQn 1 */
 
   /* USER CODE END EXTI4_15_IRQn 1 */
 }
-void USART4_5_IRQHandler(void)
-{
-  /* USER CODE BEGIN USART4_5_IRQn 0 */
 
-  /* USER CODE END USART4_5_IRQn 0 */
-  HAL_UART_IRQHandler(&huart5);
-  /* USER CODE BEGIN USART4_5_IRQn 1 */
-
-  /* USER CODE END USART4_5_IRQn 1 */
-}
-
-/**
 /**
   * @brief This function handles DMA1 channel 2 and channel 3 interrupts.
   */

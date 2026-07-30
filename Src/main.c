@@ -24,6 +24,7 @@
 #include "i2c.h"
 #include "iwdg.h"
 #include "usart.h"
+#include "rtc.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -31,10 +32,6 @@
 #include "at.h"
 #include "lowpower.h"
 #include "nbInit.h"
-#include "hw_rtc.h"
-//#include "low_power_manager.h"
-//#include "vcom.h"
-
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -63,65 +60,46 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-#define ID1                 0x1FF80050
-#define ID2                 0x1FF80054
-#define ID3                 0x1FF80064
-
 static uint8_t  rxbuf = 0;			
 static uint16_t rxlen = 0;
 static uint8_t  rxDATA[300]={0};
 static uint8_t  uart2_recieve_flag = 0;
-
+bool door_interrupt_status=0,door_wakeup_status=0;
 static uint8_t rxbuf_lp[5] = {0};
 static uint8_t lpuart_recieve_flag = 0;
+extern uint8_t tcp_flags;
 extern uint8_t getsensorvalue_flag;
 static uint8_t pwd_time_count = 0;			//Password time count times
-uint8_t rxbuf_u1 = 0; 	//usart1
-uint8_t rxDATA_u1[100]={0};
-uint8_t rxlen_u1 = 0;
-static uint8_t task_num = _AT_IDLE;			//NB task directory
+bool DoorOpenDurationTimer = 0;
+static uint8_t DoorOpenDurationTimer_time_count = 0;
+bool DoorOpenKeepTimer = 0;
+static uint16_t dns_time_count = 0;			//DNS time count times
 
+static uint8_t task_num = _AT_IDLE;			//NB task directory
+uint32_t count_time;
 static uint8_t error_num = 0;				    //Error count
-uint8_t press_button_times=0;//Press the button times in a row fast
-uint8_t is_time_to_send=0;
-static uint8_t green_flash_num;
-static bool green_flash_flag=false;
-static uint8_t green_flash_flag2=0;
+extern uint8_t dns_id_flags;
+extern uint8_t 	bc35tobc95_flags;
+static uint8_t dns_reset_num;
 static uint8_t uplink_time_num = 0;
-extern uint8_t imsi_reset_flag;
-extern bool upload_Status;
-uint8_t OnPressButtonTimeout_status=0;
-uint8_t join_network_num = 0;	
-uint8_t PressButtonTimeoutTime = 0;	
-uint8_t user_key_duration=0;
+
+extern uint8_t trigger_mode,calc_flag;
+uint32_t current_door_open_time,door_open_duration;
+uint8_t keep_status=0;
+uint16_t keep_time=0;
+uint16_t keep_count=0;
+uint8_t door_keep_status,keep_time_over_status;//AT+TTRIG
+extern uint8_t coun_flagss;
+extern uint8_t door_record_status;
+bool add_alarm_bit_to_buff=0;
+uint8_t join_network_num = 0;				  
 uint8_t join_network_flag = 0;	
 uint8_t join_network_time = 0;
 uint8_t join_network_timer = 0;
-uint8_t user_key_exti_flag=0;
-__IO bool ble_sleep_flags=0;
-__IO bool ble_sleep_command=0;
-bool sleep_status=0;//AT+SLEEP
-extern bool at_sleep_status;
 /* USER CODE END PV */
-TimerEvent_t TxTimer;
-TimerEvent_t STxTimer;
-TimerEvent_t CheckBLETimesTimer;
-TimerEvent_t PressButtonTimesLedTimer;
-TimerEvent_t PressButtonTimeoutTimer;
-TimerEvent_t greenTimer;
-TimerEvent_t greenflash_timer;
-void LoraStartTx(void);
-void OnTxTimerEvent( void );
-void OnSTxTimerEvent( void );
-void OnGreenEvent( void );
-void Ongreenflash_timerEvent( void );
-void OnCheckBLETimesEvent(void);
-void GPIO_BLE_STATUS_Ioinit(void);
-void rename_ble(void);
-void LoraStartCheckBLE(void);
+
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
-void user_key_event(void);
 /* USER CODE BEGIN PFP */
 static void USERTASK(void);
 /* USER CODE END PFP */
@@ -162,28 +140,25 @@ int main(void)
   MX_DMA_Init();
   MX_USART2_UART_Init();
   MX_LPUART1_UART_Init();
-#ifndef ST_DEBUG
+
+  EX_GPIO_Init(1);
+#ifndef ST_DEBUG	
   MX_IWDG_Init();
 #endif
-  HW_RTC_Init( );
-	HW_RTC_SetTimerContext();
+  MX_RTC_Init();
   MX_ADC_Init();
-  MX_I2C1_Init();
-  MX_USART5_UART_Init();
   /* USER CODE BEGIN 2 */
 	new_firmware_update();
 	config_Get();
-	GPIO_BLE_STATUS_Ioinit();
-	rename_ble();
-  LoraStartCheckBLE();	
+	shtDataINIT();
+	reboot_information_print();
 	product_information_print();
-  led_on_green(1000);
+	led_on(1000);
+	HAL_Delay(3000);
 	HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
 	HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);
 	My_UARTEx_StopModeWakeUp(&huart2);				//Enable serial port wake up
 	My_UARTEx_StopModeWakeUp(&hlpuart1);			//Enable serial port wake up
-	TimerInit( &greenflash_timer, Ongreenflash_timerEvent );
-  TimerSetValue( &greenflash_timer,  200); 
   /* USER CODE END 2 */
 	
   /* Infinite loop */
@@ -201,7 +176,7 @@ int main(void)
 #else
 	task_num = _AT_IDLE;
 #endif
-	while (1)
+  while (1)
   {
     /* USER CODE END WHILE */
 
@@ -218,65 +193,89 @@ int main(void)
 				error_num++;
 			}
 	  }
-		if(error_num > 6)
+		if((error_num > 3 && nb.uplink_flag == no_status)||(error_num > 6))
 		{
 			user_main_printf("Restart the module...");
 			task_num = _AT_NRB;
 			error_num = 0;
 		}
-		if(nb.recieve_flag == NB_RECIEVE && nb.uplink_flag == send  && sleep_status==0)
+		if(dns_reset_num > 2 )
+		{
+		NVIC_SystemReset();	
+		dns_reset_num=0;
+		}
+		if(nb.recieve_flag == NB_RECIEVE && nb.uplink_flag == send&&  tcp_flags==0)
 		{
 			task_num = _AT_URI;
 			nb.recieve_flag = NB_IDIE;
 		}
-		if(getsensorvalue_flag == 1&& nb.uplink_flag == no_status && sleep_status==0)
+		if(getsensorvalue_flag == 1 && nb.uplink_flag == no_status)
 		{
-			task_num = _AT_NRB3;
+			task_num = _AT_CSQ;
 			nb.uplink_flag = send;
 			NBTASK(&task_num);
 			getsensorvalue_flag = 0;
 		}
-	 if(at_sleep_status == 1&& nb.uplink_flag == no_status)
-	 {
-			task_num = _AT_CFUNOFF;
-			NBTASK(&task_num);
-			at_sleep_status = 0;
-	 }
-		
-			if(is_time_to_send==1 && nb.uplink_flag == no_status && sleep_status==0)
-	{			
-       if(nb.net_flag == no_status)
-	   {
-		   task_num = _AT_FLAG_INIT;
-		   is_time_to_send=0;
-	   }
-	   else if(nb.net_flag == success )
-	   {
-		   task_num = _AT_NRB3;
-		   nb.uplink_flag = send;
-		   is_time_to_send=0;
-	   }		
-		
-			LPM_DisableStopMode();	
-	}
-	
-	if(imsi_reset_flag==1)
-			NVIC_SystemReset();	
-		
+
+			if(keep_time_over_status==1)
+			{
+        if(door_keep_status==((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01)) 		
+				{
+	      	if(nb.uplink_flag == no_status)
+		      {
+            add_alarm_bit_to_buff=1;
+			      nb.uplink_flag = send;						
+					  task_num = _AT_CSQ;					
+		      }
+				}
+			  keep_time_over_status=0;
+				keep_count = keep_time/10;	
+			}
+			
+		if(door_interrupt_status==1)
+			{
+				door_interrupt_status=0;
+				DoorOpenDurationTimer=0;
+				if(sys.debug_flags==1)
+			  {
+					if(coun_flagss==1)
+					{
+						user_main_printf("COUNT is %d\r\n",count_time);
+						coun_flagss=0;						
+					}
+			  }
+				
+        if(((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01)==0x01) 		
+				{
+          current_door_open_time=0;	             
+				  DoorOpenDurationTimer=1; 
+					DoorOpenKeepTimer=1; 
+			
+          if(keep_status==1 && keep_time>0)
+          {
+            door_keep_status=(~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01;
+          }  
+				}
+				else
+				{
+						DoorOpenKeepTimer=1; 
+           door_open_duration=current_door_open_time;
+					
+           if(door_open_duration>0xFFFFFF)
+					 {
+						door_open_duration=door_open_duration-0xFFFFFF; 
+					 }  
+                
+           if(keep_status==0 && keep_time>0)
+           {
+             door_keep_status=(~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01;
+           }					
+				}
+			}		
 #endif
 		
 		USERTASK();
-	
-		 if(ble_sleep_command==1)
-	 {			
-			HAL_Delay(50);					
-			printf("AT+PWRM2\r\n");
-			HAL_Delay(100);										
-			ble_sleep_command=0;
-			ble_sleep_flags=1;
-	}	
-		user_key_event();
-	
+
 #ifdef lowpower_enter
 		if(task_num == _AT_IDLE && uart2_recieve_flag==0)
 		{
@@ -286,6 +285,7 @@ int main(void)
   }
   /* USER CODE END 3 */
 }
+
 
 /**
   * @brief System Clock Configuration
@@ -352,7 +352,7 @@ static void USERTASK(void)
 	if(sys.pwd_flag == 0 && uart2_recieve_flag)
 	{
 		rtrim((char*)rxDATA);
-		if(strcmp((char*)rxDATA,(char*)sys.pwd) == 0 && strlen((char*)rxDATA) < 10)
+		if(strcmp((char*)rxDATA,(char*)sys.pwd) == 0 && strlen((char*)rxDATA) < 9)
 		{
 			user_main_printf("Password Correct");
 			sys.pwd_flag = 1;
@@ -397,7 +397,40 @@ static void USERTASK(void)
 		nb.usart.len = 0;
 		lpuart_recieve_flag = 0;
 		memset(nb.usart.data,0,NB_RX_SIZE);
-	}	
+	}
+
+	if(sys.tr_flag==1 && nb.uplink_flag !=send)
+	{
+		sys.tr_count = sys.tr_time/10;
+		nb_cclk_run(NULL);
+		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
+	  BSP_sensor_Read(&sensor);
+		Data1Write();
+		sys.tr_flag = 0;
+	}
+	if(nb.recieve_flag == NB_RECIEVE && nb.dns_flag == running)
+	{
+		int dns_num=3;
+		nb.recieve_flag = NB_IDIE;
+		nb.dns_flag = no_status;
+		while(dns_num--)
+		{
+		HAL_Delay(1500);
+		if(NBTask[_AT_QDNS].get(NULL) == NB_CMD_SUCC)
+		{
+			task_num = _AT_UPLOAD_START;
+			dns_reset_num=0;
+			break;
+		}
+		else
+		{
+			task_num = _AT_NRB;
+			if(dns_num==0)
+		  dns_reset_num++;
+		}
+	  }
+	}
+	
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
@@ -424,24 +457,24 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 		}
 		HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
 	}
-	else if(huart == &huart5)
-	{
-		if(rxlen_u1 < 100)
-			rxDATA_u1[rxlen_u1++] = rxbuf_u1;
-		HAL_UART_Receive_IT(&huart5,(uint8_t*)&rxbuf_u1,RXSIZE);	
-	}
 }
 
 void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 {
-	 TimerIrqHandler( );
+	if(nb.net_flag == no_status)
+		task_num = _AT_FLAG_INIT;
+	else if(nb.net_flag == success && nb.uplink_flag == no_status)
+	{
+		task_num = _AT_CSQ;
+		nb.uplink_flag = send;
+	}
+	LPM_DisableStopMode();
 }
 
 void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 {
 	HAL_IWDG_Refresh(&hiwdg);
 	
-
 #ifdef NBIOT	
 	if(sys.pwd_flag==1)
 	{
@@ -456,27 +489,78 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 #endif	
 
 	
-	if(nb.net_flag == fail && join_network_flag==1 && sleep_status==0)
+		if(DoorOpenDurationTimer==1)
 	{
-		task_num = _AT_NRB3;
+		DoorOpenDurationTimer_time_count++;
+		if(DoorOpenDurationTimer_time_count == 6)
+		{
+			current_door_open_time++;
+			DoorOpenDurationTimer_time_count = 0;
+		}
+	}	
+	
+	if(DoorOpenKeepTimer==1)
+	{
+		if(keep_time!=0)
+		{
+		keep_count--;
+		  if(keep_count==0)
+		  {	
+		   keep_time_over_status = 1;
+		   DoorOpenKeepTimer=0;
+		  }
+	  }
+	}	
+	
+	if(nb.net_flag == fail && join_network_flag==1)
+	{
+		task_num = _AT_CSQ;
     join_network_timer=1;
     join_network_flag=0;
 	}
 
-	if(nb.net_flag == success && nb.uplink_flag == send && sleep_status==0)
+	if(nb.net_flag == success && nb.uplink_flag == send)
 	{
 		uplink_time_num++;
 		if(uplink_time_num>=12)
 		{
 			uplink_time_num = 0;
 			error_num++;
-			task_num	=	_AT_MQTT_CLOSE;
+			if(sys.protocol == COAP_PRO)			
+       {
+				 if(bc35tobc95_flags==0)
+					{
+				  	task_num=_AT_COAP_CLOSE;
+						}else{
+						task_num=_AT_COAP_CLOSE_BC95GV;
+						}
+       }
+			else if(sys.protocol == UDP_PRO)	{task_num	=	_AT_UDP_CLOSE;}
+			else if(sys.protocol == MQTT_PRO)	{task_num	=	_AT_MQTT_CLOSE;}
+			else if(sys.protocol == TCP_PRO)	{task_num	=	_AT_TCP_CLOSE;}
 		}
 	}
 	else 
 		uplink_time_num = 0;
 
-	if(join_network_timer==1 && sleep_status==0)
+	if(dns_id_flags==1)
+	{
+		dns_time_count++;
+		if(dns_time_count == 4320)
+		{
+      if(sys.protocol == COAP_PRO)			{task_num = _AT_QDNS;}
+			else if(sys.protocol == UDP_PRO)	{task_num	=	_AT_QDNS;}
+			dns_time_count=0;
+		}
+	}
+	if(sys.tr_flag == 0)
+	{
+		sys.tr_count--;
+		if(sys.tr_count==0)
+			sys.tr_flag = 1;
+	}
+	
+	if(join_network_timer==1)
 	{
 		join_network_time++;
 		if(join_network_time==(sys.csq_time*6))
@@ -490,261 +574,12 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 	My_AlarmInit(10,1);
 }
 
-void LoraStartCheckBLE(void)
-{
-  TimerInit( &CheckBLETimesTimer, OnCheckBLETimesEvent );
-  TimerSetValue( &CheckBLETimesTimer,  60000); 
-  TimerStart( &CheckBLETimesTimer);	
-}
-
-void OnCheckBLETimesEvent(void)
-{
-	if(HAL_GPIO_ReadPin(DX_BT24_STATUS_PORT,DX_BT24_LINK_PIN)==1)
-	{
-		TimerSetValue( &CheckBLETimesTimer,  60000); 
-		TimerStart( &CheckBLETimesTimer);	
-	}
-	else
-	{
-		TimerStop( &CheckBLETimesTimer);	
-		ble_sleep_command=1;
-	}		
-}
-
-void OnPressButtonTimesLedEvent(void)
-{
-	TimerStop(&PressButtonTimesLedTimer);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_RED_STATUS,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_BLUE_STATUS,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_RESET);
-	led_off_bat();
-}
-
-void OnPressButtonTimeoutEvent(void)
-{
-	TimerStop(&PressButtonTimeoutTimer);
-	OnPressButtonTimeout_status=0;
-	press_button_times=0;
-}
-
-void GPIO_BLE_STATUS_Ioinit(void)
-{
-	GPIO_InitTypeDef GPIO_InitStruct = {0};
-	DX_BT24_STATUS_ENABLE();
-  GPIO_InitStruct.Pin = DX_BT24_LINK_PIN|DX_BT24_WORK_PIN;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(DX_BT24_STATUS_PORT, &GPIO_InitStruct);	
-}
-
-void rename_ble(void)
-{
-	GPIO_InitTypeDef GPIO_InitStruct = {0};
-	DX_BT24_CLK_ENABLE();
-  GPIO_InitStruct.Pin = DX_BT24_RST_PIN;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(DX_BT24_PORT, &GPIO_InitStruct);	
-  HAL_GPIO_WritePin(DX_BT24_PORT,DX_BT24_RST_PIN,GPIO_PIN_RESET);	
-  HAL_Delay(300);	 
-  HAL_GPIO_WritePin(DX_BT24_PORT,DX_BT24_RST_PIN,GPIO_PIN_SET);	
-		 
-  HAL_Delay(200);	
-	
-	printf("AT+NAME%s\r\n",user.deui);
-
-	 HAL_Delay(50);
-		
-	 HAL_GPIO_WritePin(DX_BT24_PORT,DX_BT24_RST_PIN,GPIO_PIN_RESET);	
-	 HAL_Delay(200);	 
-	 HAL_GPIO_WritePin(DX_BT24_PORT,DX_BT24_RST_PIN,GPIO_PIN_SET);	
-}
-
-void OnTxTimerEvent( void )
-{
-	is_time_to_send=1;
-}
-
-void OnSTxTimerEvent( void )
-{
-	is_time_to_send=1;
-}
-
-void Ongreenflash_timerEvent( void )
-{
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_SET);
-}
-
-void OnGreenEvent( void )
-{
-	green_flash_num++;
-if(green_flash_num>10)	
-{
-	green_flash_flag=green_flash_flag^1;
-	if(upload_Status==false)
-	{	
-		if(green_flash_flag2<4)
-		{
-	    HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,green_flash_flag);
-		}
-		green_flash_flag2++;
-		if(green_flash_flag2==4)
-		{
-				  green_flash_num=0;
-			  green_flash_flag2=0;
-		}
-	}
-	else
-	{
-		if(green_flash_flag2<6)
-		{
-	    HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,green_flash_flag);
-		}
-			green_flash_flag2++;
-		if(green_flash_flag2==6)
-		{
-				  green_flash_num=0;
-			  green_flash_flag2=0;
-		}
-	}
-}
-	TimerSetValue( &greenTimer,  200);
-  TimerStart( &greenTimer);
-}
-
-void LoraStartTx(void)
-{
-    TimerInit( &TxTimer, OnTxTimerEvent );
-    TimerSetValue( &TxTimer,  sys.tdc*1000); 
-    OnTxTimerEvent();
-}
-void user_key_event(void)
-{
-		if(user_key_exti_flag==1)
-	{		
-		user_key_exti_flag=0;
-		
-		if(OnPressButtonTimeout_status==0)
-		{
-			OnPressButtonTimeout_status=1;
-			TimerInit( &PressButtonTimeoutTimer, OnPressButtonTimeoutEvent );
-			TimerSetValue( &PressButtonTimeoutTimer, 5000);
-			TimerStart( &PressButtonTimeoutTimer );
-		}
-		
-		press_button_times++;
-
-		HAL_GPIO_WritePin(LED_RGB_PORT_STATUS, LED_GREEN_STATUS, GPIO_PIN_SET);
-
-		uint32_t currentTime = TimerGetCurrentTime();		
-		
-		while(HAL_GPIO_ReadPin(GPIO_USERKEY_PORT,GPIO_USERKEY_PIN)==GPIO_PIN_RESET)
-		{				
-			if(TimerGetElapsedTime(currentTime) >= 1000 && TimerGetElapsedTime(currentTime) < 3000)//send
-			{			
-			  user_key_duration=1;
-			}			
-			else if(TimerGetElapsedTime(currentTime) >= 3000)//system reset,Activation Mode
-			{ 
-        press_button_times=0;					
-				for(int i=0;i<10;i++)
-				{
-					HAL_GPIO_TogglePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS);
-					HAL_Delay(100);
-				}
-				user_key_duration=3;
-				break;
-			}			
-    }		
-			
-		HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
-
-		if(press_button_times==5)
-		{	
-			press_button_times=0;
-			user_key_duration=2;
-		}
-
-		switch(user_key_duration)
-		{
-			case 1:
-			{
-				user_key_duration=0;
-
-				  GPIO_InitTypeDef GPIO_InitStruct = {0};
-          __HAL_RCC_GPIOA_CLK_ENABLE();
-				  GPIO_InitStruct.Pin = GPIO_PIN_12;
-          GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-          GPIO_InitStruct.Pull = GPIO_NOPULL;
-          HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-	      	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_12,GPIO_PIN_RESET);					
-			    HAL_Delay(200);	 
-	      	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_12,GPIO_PIN_SET);				
-			    TimerSetValue( &CheckBLETimesTimer,  60000); 
-				  TimerStart( &CheckBLETimesTimer);
-				  ble_sleep_flags=0;
-				
-				if(sleep_status==0 && nb.uplink_flag == no_status)
-				{
-					TimerStop(&TxTimer);
-					TimerSetValue( &TxTimer,  sys.tdc*1000);
-					TimerStart(&TxTimer);
-					is_time_to_send=1;
-				}
-				break;
-			}
-			
-			case 2://sleep
-			{
-				sleep_status=1;
-			  TimerStop(&CheckBLETimesTimer);
-				TimerStop(&TxTimer);
-				TimerStop(&STxTimer);
-			  task_num = _AT_CFUNOFF;	
-			  NBTASK(&task_num);	
-				
-				
-				HAL_Delay(500);
-				TimerInit( &PressButtonTimesLedTimer, OnPressButtonTimesLedEvent );
-				TimerSetValue( &PressButtonTimesLedTimer, 5000);
-				HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_RED_STATUS,GPIO_PIN_SET); 
-				TimerStart( &PressButtonTimesLedTimer );
-				
-				ble_sleep_command=0;
-				ble_sleep_flags=1;	
-        HAL_Delay(50);	 			
-			  printf("AT+PWRM2\r\n");
-				HAL_Delay(100);	 
-				printf("SLEEP\r\n");				
-								
-				user_key_duration=0;					
-				break;
-			}
-			
-			case 3://system reset,Activation Mode
-			{
-				user_key_duration=0;
-	      NVIC_SystemReset();	
-				break;
-			}
-			
-			default:
-				break;
-		}		
-	}
-}	
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {	
-	if(GPIO_Pin == GPIO_PIN_13)
+ if(GPIO_Pin == GPIO_PIN_13)
 	{		
 		nb.recieve_flag = NB_RECIEVE;
 	}
-	else if(GPIO_Pin == GPIO_PIN_7)
-	{		
-	     user_key_exti_flag = 1;
-	}
-
 }
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)

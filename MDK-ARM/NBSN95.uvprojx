@@ -10,7 +10,7 @@
       <TargetName>NBSN95</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
-      <pCCUsed>5060750::V5.06 update 6 (build 750)::ARMCC</pCCUsed>
+      <pCCUsed>5060750::V5.06 update 6 (build 750)::.\ARMCC</pCCUsed>
       <uAC6>0</uAC6>
       <TargetOption>
         <TargetCommonOption>
@@ -338,7 +338,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_HAL_DRIVER, USE_STM32L0XX_NUCLEO,STM32L072xx,SHT3x</Define>
+              <Define>USE_HAL_DRIVER,STM32L072xx,SHT3x</Define>
               <Undefine></Undefine>
               <IncludePath>../Inc;               ../Drivers/STM32L0xx_HAL_Driver/Inc;               ../Drivers/STM32L0xx_HAL_Driver/Inc/Legacy;               ../Drivers/CMSIS/Device/ST/STM32L0xx/Include;               ../Drivers/CMSIS/Include;               ..\Drivers\BSP\inc;               ..\Drivers\LWM2M</IncludePath>
             </VariousControls>
@@ -495,41 +495,6 @@
               <FileType>1</FileType>
               <FilePath>../Src/stm32l0xx_hal_msp.c</FilePath>
             </File>
-            <File>
-              <FileName>trace.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\trace.c</FilePath>
-            </File>
-            <File>
-              <FileName>timeServer.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\timeServer.c</FilePath>
-            </File>
-            <File>
-              <FileName>hw_rtc.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\hw_rtc.c</FilePath>
-            </File>
-            <File>
-              <FileName>utilities.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\utilities.c</FilePath>
-            </File>
-            <File>
-              <FileName>stm32l0xx_nucleo.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\stm32l0xx_nucleo.c</FilePath>
-            </File>
-            <File>
-              <FileName>low_power_manager.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\low_power_manager.c</FilePath>
-            </File>
-            <File>
-              <FileName>queue.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Src\queue.c</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
@@ -565,26 +530,6 @@
               <FileType>1</FileType>
               <FilePath>..\Drivers\BSP\src\time_server.c</FilePath>
             </File>
-            <File>
-              <FileName>sht20.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Drivers\BSP\src\sht20.c</FilePath>
-            </File>
-            <File>
-              <FileName>sht31.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Drivers\BSP\src\sht31.c</FilePath>
-            </File>
-            <File>
-              <FileName>ds18b20.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Drivers\BSP\src\ds18b20.c</FilePath>
-            </File>
-            <File>
-              <FileName>ch4.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Drivers\BSP\src\ch4.c</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
@@ -604,6 +549,11 @@
               <FileName>nb_udp.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Drivers\BSP\src\nb_udp.c</FilePath>
+            </File>
+            <File>
+              <FileName>nb_coap.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\nb_coap.c</FilePath>
             </File>
             <File>
               <FileName>nb_tcp.c</FileName>

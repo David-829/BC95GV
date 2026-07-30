@@ -21,36 +21,19 @@
  * @note
  * @retval None
  */
-#include "utilities.h"
 
 typedef struct TimerEvent_s
 {
     uint32_t Timestamp;         //! Expiring timer value in ticks from TimerContext
     uint32_t ReloadValue;       //! Reload Value when Timer is restarted
-    bool IsRunning;          //! Is the timer currently running
+    uint8_t IsRunning;          //! Is the timer currently running
     void ( *Callback )( void ); //! Timer IRQ callback function
     struct TimerEvent_s *Next;  //! Pointer to the next Timer object.
 } TimerEvent_t;
-//void DelayMs( uint32_t ms );
+
 void My_AlarmInit(uint32_t timer,uint8_t alarmX);
 void MyRtcInit(void);
 long GetTick(char *str_time);
 void GetTime(uint32_t Time);
-
-void TimerInit( TimerEvent_t *obj, void ( *callback )( void ) );
-
-void TimerIrqHandler( void );
-
-void TimerStart( TimerEvent_t *obj );
-
-void TimerStop( TimerEvent_t *obj );
-
-void TimerReset( TimerEvent_t *obj );
-
-void TimerSetValue( TimerEvent_t *obj, uint32_t value );
-
-TimerTime_t TimerGetCurrentTime( void );
-
-TimerTime_t TimerGetElapsedTime( TimerTime_t savedTime );
 #endif 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

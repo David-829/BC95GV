@@ -2,119 +2,86 @@
 #include "nbInit.h"
 
 static uint8_t sys_pwd[10]={0};
-static char sensor_data[800]={0};
-float hum_value=0.0;
-float tem_value=0.0;
-uint16_t ch4_value=0;
-extern uint16_t CH4_alarm_value;
-extern bool  CH4_Status;
+static char sensor_data[1000]={0};
+
 SYSTEM sys    = {.pwd=sys_pwd};
 SENSOR sensor ={.data=sensor_data};
 USER user={0};
-uint16_t ch4_store=0;
-extern uint8_t at_downlink_flag;
-static char at_downlink_data[220]={0};
-extern uint8_t rxbuf_u1;
-extern TimerEvent_t greenflash_timer;
+uint8_t sensoralarm_flags=0;
+uint16_t tem_store,hum_store=0;
+uint8_t door_record_status=0;
+extern uint8_t 	bc35tobc95_flags;
+extern uint8_t trigger_mode,calc_flag;
+extern bool add_alarm_bit_to_buff;
+extern uint32_t count_time;
+extern uint32_t current_door_open_time,door_open_duration;
 void product_information_print(void)
 {
-	printf("\r\nLiFY_CH4_01\r\n"
+	printf("\r\nDRAGINO CPN01 NB-IoT Sensor\r\n"
 										"Image Version: "AT_VERSION_STRING "\r\n"
+										"NB-IoT Stack : "stack	 "\r\n"
 	                  "Protocol in Used: ");
+	if(sys.protocol == COAP_PRO)
+		printf("COAP\r\n");
+	else if(sys.protocol == UDP_PRO)
+		printf("UDP\r\n");
+	else if(sys.protocol == MQTT_PRO)
 		printf("MQTT\r\n");
-		printf("Device ID=%s\r\n",user.client);
-	  printf("Product ID= %s\r\n",user.uname);
-		printf("AuthInfo= %s\r\n",user.pwd);
-		printf("Server IP & PORT= %s\r\n",user.add);
-		printf("BAT= %.2fV\r\n",getVoltage()/1000.0);	
-		printf("TDC, STDC= %d,%d\r\n",sys.tdc,sys.stdc);
+	else if(sys.protocol == TCP_PRO)
+		printf("TCP\r\n");
 }
 
-//void reboot_information_print(void)
-//{
-//	user_main_debug("reboot flag :0x%04X",RCC->CSR);					//Print register
-////__HAL_RCC_GET_FLAG(RCC->CSR);
-//	
-//	/*Determine and print the reason for restart*/
-//	if(RCC->CSR & ((uint32_t)1<<31))
-//		user_main_printf("reboot error:Low-power!");						//Low power management
-//	else if(RCC->CSR & ((uint32_t)1<<30))
-//		user_main_printf("reboot error:Window watchdog!");			//Window watchdog
-//	else if(RCC->CSR & ((uint32_t)1<<29))
-//		user_main_printf("reboot error:Independent watchdog!");	//Independent watchdog
-//	else if(RCC->CSR & ((uint32_t)1<<28))
-//		user_main_printf("reboot error:Software!");							//Software reset
-//	else if(RCC->CSR & ((uint32_t)1<<27))
-//		user_main_printf("reboot error:POR/PDR!");							//por/pdr reset
-//	else if(RCC->CSR & ((uint32_t)1<<26))
-//		user_main_printf("reboot error:NRST!");									//NRST pin reset
-//	else if(RCC->CSR & ((uint32_t)1<<25))
-//		user_main_printf("reboot error:BOR!");									//Software writes to clear the RMVF bit
-//	
-//	__HAL_RCC_CLEAR_RESET_FLAGS(); 														//Clear flag
-//}
+void reboot_information_print(void)
+{
+	user_main_debug("reboot flag :0x%04X",RCC->CSR);					//Print register
+//__HAL_RCC_GET_FLAG(RCC->CSR);
+	
+	/*Determine and print the reason for restart*/
+	if(RCC->CSR & ((uint32_t)1<<31))
+		user_main_printf("reboot error:Low-power!");						//Low power management
+	else if(RCC->CSR & ((uint32_t)1<<30))
+		user_main_printf("reboot error:Window watchdog!");			//Window watchdog
+	else if(RCC->CSR & ((uint32_t)1<<29))
+		user_main_printf("reboot error:Independent watchdog!");	//Independent watchdog
+	else if(RCC->CSR & ((uint32_t)1<<28))
+		user_main_printf("reboot error:Software!");							//Software reset
+	else if(RCC->CSR & ((uint32_t)1<<27))
+		user_main_printf("reboot error:POR/PDR!");							//por/pdr reset
+	else if(RCC->CSR & ((uint32_t)1<<26))
+		user_main_printf("reboot error:NRST!");									//NRST pin reset
+	else if(RCC->CSR & ((uint32_t)1<<25))
+		user_main_printf("reboot error:BOR!");									//Software writes to clear the RMVF bit
+	
+	__HAL_RCC_CLEAR_RESET_FLAGS(); 														//Clear flag
+}
 
 void EX_GPIO_Init(uint8_t state)
 {
 	GPIO_InitTypeDef GPIO_InitStruct = {0};
+	__HAL_RCC_GPIOB_CLK_ENABLE();
 	
+	GPIO_InitStruct.Pin = GPIO_PIN_14;
 	if(state == 0)
 	{
-		__HAL_RCC_GPIOA_CLK_ENABLE();
-		__HAL_RCC_GPIOB_CLK_ENABLE();
-		GPIO_InitStruct.Pin = GPIO_PIN_14;
 		GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
 		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-		
-		GPIO_InitStruct.Pin = GPIO_PIN_4;
-		GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 	}
 	else if(state == 1)
 	{
-		__HAL_RCC_GPIOA_CLK_ENABLE();
-		__HAL_RCC_GPIOB_CLK_ENABLE();
-		GPIO_InitStruct.Pin = GPIO_PIN_14;
 		GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
 		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-		
-		GPIO_InitStruct.Pin = GPIO_PIN_4;
-		GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);		
 	}
 	else if(state == 2)
 	{
-		__HAL_RCC_GPIOA_CLK_ENABLE();
-		__HAL_RCC_GPIOB_CLK_ENABLE();
-		GPIO_InitStruct.Pin = GPIO_PIN_14;
 		GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
 		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-		
-		GPIO_InitStruct.Pin = GPIO_PIN_4;
-		GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);		
 	}
 	else if(state == 3)
   {
-		__HAL_RCC_GPIOA_CLK_ENABLE();
-		__HAL_RCC_GPIOB_CLK_ENABLE();
-		GPIO_InitStruct.Pin = GPIO_PIN_14;
 		GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
 		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-		
-		GPIO_InitStruct.Pin = GPIO_PIN_4;
-		GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-		GPIO_InitStruct.Pull = GPIO_NOPULL;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);	
-		
 	}
+		HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);	
 	
 	if(state!=0)
 	{
@@ -123,147 +90,90 @@ void EX_GPIO_Init(uint8_t state)
 	}
 }
 
-void led_on_green(uint16_t time)
+void led_on(uint16_t time)
 {
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_SET);
+	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_8,GPIO_PIN_SET);
 	HAL_Delay(time);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
-}
 
-void led_on_blue(uint16_t time)
-{
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_BLUE_STATUS,GPIO_PIN_SET);
-	HAL_Delay(time);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_BLUE_STATUS,GPIO_PIN_RESET);
-}
-
-void led_on_blue_yellow(uint16_t time)
-{
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_BLUE_STATUS,GPIO_PIN_SET);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_SET);
-	HAL_Delay(time);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_BLUE_STATUS,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_RESET);
-}
-
-void led_on_yellow(uint16_t time)
-{
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_SET);
-	HAL_Delay(time);
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_RESET);
-}
-
-void led_on_red()
-{
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_RED_STATUS,GPIO_PIN_SET);
-
-}
-
-void led_off_red()
-{
-	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_RED_STATUS,GPIO_PIN_RESET);
-}
-
-void led_on_bat()
-{
-	uint16_t battery_status = getVoltage();
-  if(battery_status >= 3200)
-	{
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_GREEN_BAT,GPIO_PIN_SET);		
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_BLUE_BAT,GPIO_PIN_SET);	
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_YELLOW_BAT,GPIO_PIN_SET);	
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_RED_BAT,GPIO_PIN_SET);	
-	}
-	else if(battery_status >= 3000)
-	{	
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_BLUE_BAT,GPIO_PIN_SET);	
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_YELLOW_BAT,GPIO_PIN_SET);	
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_RED_BAT,GPIO_PIN_SET);			
-	}
-	else if(battery_status >= 2800)
-	{
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_YELLOW_BAT,GPIO_PIN_SET);	
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_RED_BAT,GPIO_PIN_SET);		
-	}
-	else
-	{
-	 HAL_GPIO_WritePin(LED_RGB_PORT_BAT,LED_RED_BAT,GPIO_PIN_SET);		
-	}		
-}
-
-void led_off_bat()
-{
 	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_8,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_13,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_9,GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_10,GPIO_PIN_RESET);	
+	HAL_Delay(100);
 }
 
-void get_sensor_data(void)
-{
-	HAL_IWDG_Refresh(&hiwdg);
-	HAL_UART_Receive_IT(&huart5,(uint8_t*)&rxbuf_u1,RXSIZE);
-	HAL_GPIO_WritePin(Power_5v_GPIO_Port,Power_5v_Pin,GPIO_PIN_RESET);//Enable 5v power supply
-	HAL_Delay(sys.power_time);
-	CH4_Init(MAX3485ESA_IoInit);
-	CH4_getData();
-	CH4_DeInit(MAX3485ESA_DeInit);
-	HAL_GPIO_WritePin(Power_5v_GPIO_Port,Power_5v_Pin,GPIO_PIN_SET);//Disable 5v power supply
-}
 
 void txPayLoadDeal(SENSOR* Sensor)
 {	
 	memset(Sensor->data,0,sizeof((char*)Sensor->data));
 	Sensor->data_len = 0;
 	Sensor->singal = nb.singal;
-	Sensor->ch4_data = ch4_value;
 	Sensor->batteryLevel_mV = getVoltage();
+	Sensor->calculate_flag=calc_flag;
+	Sensor->alarm_status=add_alarm_bit_to_buff;	
+	Sensor->count_times=count_time;
+	Sensor->last_open_time=door_open_duration;
+  BSP_sensor_Read(&sensor);
+	sprintf(Sensor->data+strlen(Sensor->data), "%c", 'f');
+	for(int i=0;i<strlen((char*)user.deui);i++)
+		sprintf(Sensor->data+strlen(Sensor->data), "%c",  user.deui[i]);
 
-	strcat(Sensor->data,"{\"Bat\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%.2f",(float)(Sensor->batteryLevel_mV/1000.0));
+	sprintf(Sensor->data+strlen(Sensor->data), "%.4x",  string_touint());
+	sprintf(Sensor->data+strlen(Sensor->data), "%.4x", Sensor->batteryLevel_mV);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->singal);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", sys.mod-0x30);
 
-	strcat(Sensor->data,",\"CH4\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%d",Sensor->ch4_data);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->calculate_flag);	
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->level_status);	
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->alarm_status);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.6x", Sensor->count_times);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.6x", Sensor->last_open_time);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.8x", Sensor->time_stamp);
 
-	strcat(Sensor->data,",\"TEMPERATURE\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%.2f",Sensor->temSHT);
 
-	strcat(Sensor->data,",\"HUMIDITY\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%.2f",Sensor->humSHT);
-	
-	strcat(Sensor->data,",\"CSQ\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%d",Sensor->singal);
-
-	strcat(Sensor->data,",\"RELAY\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%d",sys.power_time);
-	
-	strcat(Sensor->data,",\"TDC\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%d",sys.tdc);
-
-	strcat(Sensor->data,",\"STDC\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"%d",sys.stdc);
-
-	strcat(Sensor->data,",\"Status\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"\"%d\"}",CH4_Status);	
-
+		int num = sys.count_seq;
+		for(uint8_t i=0;i<sys.sht_noud;i++)
+		{
+			num--;
+			if(num<0)
+				num=32+num;
+			uint32_t r_time=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+num*0x04);			
+			uint32_t r_count_data=*(__IO uint32_t *)(EEPROM_COUNT_START_ADD+num*0x04);
+			uint32_t r_open_data=*(__IO uint32_t *)(EEPROM_OPEN_START_ADD+num*0x04);
+			
+			sprintf(Sensor->data+strlen(Sensor->data), "%.2x", (r_count_data>>24)&0xFF);		
+			sprintf(Sensor->data+strlen(Sensor->data), "%.6x", r_count_data&0xFFFFFF);
+			sprintf(Sensor->data+strlen(Sensor->data), "%.6x", r_open_data&0xFFFFFF);			
+			sprintf(Sensor->data+strlen(Sensor->data), "%.8x", r_time);			
+		}
+		
 	Sensor->data_len = strlen(Sensor->data)/2;
-
-	Sensor->data[strlen(Sensor->data)]=0x1A;
-	Sensor->data_len = Sensor->data_len*2+1;
+	
+	if(sys.protocol == COAP_PRO&&bc35tobc95_flags==0)
+		{
+		Sensor->data[strlen(Sensor->data)]=0x1A;
+		Sensor->data_len = Sensor->data_len*2+1;
+		}
+	if(sys.protocol == MQTT_PRO)
+	{
+		Sensor->data[strlen(Sensor->data)]=0x1A;
+		Sensor->data_len = Sensor->data_len*2+1;
+	}
+	
+	if(add_alarm_bit_to_buff==1)
+	{
+		add_alarm_bit_to_buff=0;
+	}
 	
 	user_main_debug("Sensor->data:%s",Sensor->data);
 	user_main_debug("Sensor->data_len:%d",Sensor->data_len);
-	Sensor->exit_state = 0;
+	sys.exit_flag = 0;
 }
 
 void txPayLoadDeal2(SENSOR* Sensor)
 {	
 	memset(Sensor->data,0,sizeof((char*)Sensor->data));
-	Sensor->batteryLevel_mV = getVoltage();;
-	sht31Data();
-	get_sensor_data();
-	CH4_Data_processing(0);
-
+	Sensor->batteryLevel_mV = getVoltage();
+	user_main_printf("calc_flag:%d\r\n",calc_flag);
+	user_main_printf("count_time:%d\r\n",count_time);
+	user_main_printf("last_open_time:%d\r\n",door_open_duration);
 }
 
 /**
@@ -273,19 +183,6 @@ void txPayLoadDeal2(SENSOR* Sensor)
   */
 void rxPayLoadDeal(char* payload)
 {
-		if(at_downlink_flag==1)
-	{
-		at_downlink_flag=0;
-		memset(at_downlink_data,0,220);		
-	  char* pos_start  = strchr((char*)payload,'{');
-	  char* pos_end    = strchr(pos_start,'}');	
-	  memcpy(at_downlink_data,&nb.usart.data[pos_start-((char*)nb.usart.data)+1],(pos_end-pos_start-1));		
-		memset(user.add,0,sizeof(user.add));
-	  memcpy(user.add,at_downlink_data,strlen(at_downlink_data));			
-		config_Set();	
-	}
-	else
-	{
 	uint8_t dataCom[10]={0};
 	rtrim((char*)payload);
 	StrToHex((char*)dataCom,payload,strlen(payload));
@@ -298,66 +195,34 @@ void rxPayLoadDeal(char* payload)
 			if(dataCom_len == 4)
 			{
 				int tdc=( dataCom[1]<<16 | dataCom[2]<<8 | dataCom[3] );
-				if(tdc >= 120 && tdc <= 0xFFFFFF)
+				if(tdc >= 60 && tdc <= 0xFFFFFF)
 				{
 					sys.tdc = tdc;
-					config_Set();
-				}
-			}
-			break;
-		case 0x02:
-			if(dataCom_len == 4)
-			{
-				int stdc=( dataCom[1]<<16 | dataCom[2]<<8 | dataCom[3] );
-				if(stdc >= 120 && stdc <= 0xFFFFFF)
-				{
-					sys.stdc = stdc;
-					config_Set();
-				}
-			}
-			break;
-		case 0x03:
-			if(dataCom_len == 7)
-			{
-				int tdc=( dataCom[1]<<16 | dataCom[2]<<8 | dataCom[3] );
-				int stdc=( dataCom[4]<<16 | dataCom[5]<<8 | dataCom[6] );
-					if(tdc >= 120 && tdc <= 0xFFFFFF && stdc >= 120 && stdc <= 0xFFFFFF)
-				{
-					sys.tdc = tdc;
-					sys.stdc = stdc;
 					config_Set();
 				}
 			}
 			break;
 		case 0x04:
-			if(dataCom_len == 3)
-			{
-				uint16_t ch4_temp=( dataCom[1]<<8 | dataCom[2] );
-				CH4_alarm_value=ch4_temp;
-				config_Set();
-			}
-			break;
-		case 0x05:
-			if(dataCom_len == 3)
-			{
-				uint16_t power_time=( dataCom[1]<<8 | dataCom[2] );
-				sys.power_time = power_time;
-				config_Set();
-			}			
+			if(dataCom_len == 2 && dataCom[1] == 0xFF)
+				NVIC_SystemReset();
 			break;
 		case 0x06:
-			if(dataCom_len == 3)
+			if(dataCom_len == 4 && (dataCom[3]<=3))
 			{
-				uint16_t power_time=( dataCom[1]<<8 | dataCom[2] );
-				sys.power_time = power_time;
+				sys.inmod = dataCom[3]+0x30;
+				EX_GPIO_Init(sys.inmod-0x30);
 				config_Set();
 			}			
-			break;			
+			break;
 		default:
 			printf("Downstream parameter error\n");
 			break;
 	}
- }	
+}
+
+void BSP_sensor_Read(SENSOR* Sensor)
+{
+	Sensor->level_status = (~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01;		
 }
 
 /**
@@ -508,4 +373,90 @@ char* Int2String(int num,char *str)
         str[j] = str[j] - str[i-1-j];
     } 
     return str; 
+}
+void shtDataINIT(void)
+{
+	sys.count_seq = 0;
+	for(uint8_t i=0;i<32;i++)
+	{
+		uint32_t r_time=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+i*0x04);
+		if(r_time==0)
+		{
+			sys.count_seq = i;
+			return;
+		}
+	}
+	
+	for(uint8_t i=0;i<32;i++)
+	{
+		uint32_t r_time_1=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+i*0x04);
+		uint32_t r_time_2=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+(i+1)*0x04);
+		if(r_time_1 >= r_time_2)
+		{
+			sys.count_seq = i+1;
+			return;
+		}
+	}
+}
+
+void Data1Write(void)
+{	
+	if(sys.count_seq>=32)
+		sys.count_seq = 0;
+	uint32_t w_count_data=sensor.level_status<<24 | count_time;	
+	uint32_t w_open_data=calc_flag<<24 | door_open_duration;	
+	user_main_debug("w_count_data:%x",w_count_data);
+	user_main_debug("w_open_data:%x",w_open_data);
+	HAL_FLASHEx_DATAEEPROM_Unlock();
+	HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,EEPROM_COUNT_START_ADD +sys.count_seq * 0x04,w_count_data);
+	HAL_FLASHEx_DATAEEPROM_Lock();
+	
+	HAL_FLASHEx_DATAEEPROM_Unlock();
+	HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,EEPROM_TIME_START_ADD+sys.count_seq * 0x04,sensor.time_stamp);
+	HAL_FLASHEx_DATAEEPROM_Lock();
+
+	HAL_FLASHEx_DATAEEPROM_Unlock();
+	HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,EEPROM_OPEN_START_ADD +sys.count_seq * 0x04,w_open_data);
+	HAL_FLASHEx_DATAEEPROM_Lock();	
+	sys.count_seq++;	
+}
+
+void Data1Clear(void)
+{	
+	sys.count_seq=0;
+	HAL_FLASHEx_DATAEEPROM_Unlock();
+	for(uint8_t i=0;i<32;i++)
+	{
+		HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_COUNT_START_ADD + i * 0x04);
+		HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_TIME_START_ADD+ i * 0x04);	
+		HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_OPEN_START_ADD+ i * 0x04);				
+	}
+	HAL_FLASHEx_DATAEEPROM_Lock();
+}
+
+void Data1Print(void)
+{	
+	uint8_t num = sys.count_seq;
+	for(uint8_t i=0;i<32;i++)
+	{
+		if(num>=32)
+			num = 0;
+		uint32_t r_time=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+num*0x04);
+		
+		if(r_time!=0)
+		{		
+			uint32_t level=0,count=0,calc=0,open=0;
+			uint32_t r_count_data=*(__IO uint32_t *)(EEPROM_COUNT_START_ADD+num*0x04);
+			uint32_t r_open_data=*(__IO uint32_t *)(EEPROM_OPEN_START_ADD+num*0x04);
+			user_main_debug("r_count_data:%x",r_count_data);
+			user_main_debug("r_open_data:%x",r_open_data);
+		  level = (r_count_data>>24)& 0xFF;
+			count = (r_count_data&0xFFFFFF);
+			calc = (r_open_data>>24);
+			open = (r_open_data&0xFFFFFF);
+			printf("status:%d calculate_flag:%d	tatal_pulse:%d last_open_time:%d	",level,calc,count,open);
+			GetTime(r_time);			
+		}
+		num++;
+	}
 }
