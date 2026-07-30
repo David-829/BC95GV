@@ -2,6 +2,8 @@
   ******************************************************************************
   * @file    stm32l0xx_hal_comp.c
   * @author  MCD Application Team
+  * @version V1.8.1
+  * @date    14-April-2017
   * @brief   COMP HAL module driver.
   *          This file provides firmware functions to manage the following 
   *          functionalities of the COMP peripheral:
@@ -85,63 +87,6 @@
       (#) For safety purpose, comparator configuration can be locked using HAL_COMP_Lock() function.
           The only way to unlock the comparator is a device hardware reset.
   
-    *** Callback registration ***
-    =============================================
-    [..]
-
-     The compilation flag USE_HAL_COMP_REGISTER_CALLBACKS, when set to 1,
-     allows the user to configure dynamically the driver callbacks.
-     Use Functions @ref HAL_COMP_RegisterCallback()
-     to register an interrupt callback.
-    [..]
-
-     Function @ref HAL_COMP_RegisterCallback() allows to register following callbacks:
-       (+) TriggerCallback       : callback for COMP trigger.
-       (+) MspInitCallback       : callback for Msp Init.
-       (+) MspDeInitCallback     : callback for Msp DeInit.
-     This function takes as parameters the HAL peripheral handle, the Callback ID
-     and a pointer to the user callback function.
-    [..]
-
-     Use function @ref HAL_COMP_UnRegisterCallback to reset a callback to the default
-     weak function.
-    [..]
-
-     @ref HAL_COMP_UnRegisterCallback takes as parameters the HAL peripheral handle,
-     and the Callback ID.
-     This function allows to reset following callbacks:
-       (+) TriggerCallback       : callback for COMP trigger.
-       (+) MspInitCallback       : callback for Msp Init.
-       (+) MspDeInitCallback     : callback for Msp DeInit.
-     [..]
-
-     By default, after the @ref HAL_COMP_Init() and when the state is @ref HAL_COMP_STATE_RESET
-     all callbacks are set to the corresponding weak functions:
-     example @ref HAL_COMP_TriggerCallback().
-     Exception done for MspInit and MspDeInit functions that are
-     reset to the legacy weak functions in the @ref HAL_COMP_Init()/ @ref HAL_COMP_DeInit() only when
-     these callbacks are null (not registered beforehand).
-    [..]
-
-     If MspInit or MspDeInit are not null, the @ref HAL_COMP_Init()/ @ref HAL_COMP_DeInit()
-     keep and use the user MspInit/MspDeInit callbacks (registered beforehand) whatever the state.
-     [..]
-
-     Callbacks can be registered/unregistered in @ref HAL_COMP_STATE_READY state only.
-     Exception done MspInit/MspDeInit functions that can be registered/unregistered
-     in @ref HAL_COMP_STATE_READY or @ref HAL_COMP_STATE_RESET state,
-     thus registered (user) MspInit/DeInit callbacks can be used during the Init/DeInit.
-    [..]
-
-     Then, the user first registers the MspInit/MspDeInit user callbacks
-     using @ref HAL_COMP_RegisterCallback() before calling @ref HAL_COMP_DeInit()
-     or @ref HAL_COMP_Init() function.
-     [..]
-
-     When the compilation flag USE_HAL_COMP_REGISTER_CALLBACKS is set to 0 or
-     not defined, the callback registration feature is not available and all callbacks
-     are set to the corresponding weak functions.
-  
   @endverbatim
   ******************************************************************************
 
@@ -177,18 +122,33 @@
   ******************************************************************************
   * @attention
   *
-  * <h2><center>&copy; Copyright(c) 2016 STMicroelectronics.
-  * All rights reserved.</center></h2>
+  * <h2><center>&copy; COPYRIGHT(c) 2016 STMicroelectronics</center></h2>
   *
-  * This software component is licensed by ST under BSD 3-Clause license,
-  * the "License"; You may not use this file except in compliance with the
-  * License. You may obtain a copy of the License at:
-  *                        opensource.org/licenses/BSD-3-Clause
+  * Redistribution and use in source and binary forms, with or without modification,
+  * are permitted provided that the following conditions are met:
+  *   1. Redistributions of source code must retain the above copyright notice,
+  *      this list of conditions and the following disclaimer.
+  *   2. Redistributions in binary form must reproduce the above copyright notice,
+  *      this list of conditions and the following disclaimer in the documentation
+  *      and/or other materials provided with the distribution.
+  *   3. Neither the name of STMicroelectronics nor the names of its contributors
+  *      may be used to endorse or promote products derived from this software
+  *      without specific prior written permission.
+  *
+  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+  * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+  * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   *
   ******************************************************************************  
   */
 
-#if !defined (STM32L010xB) && !defined (STM32L010x8) && !defined (STM32L010x6) && !defined (STM32L010x4)
 /* Includes ------------------------------------------------------------------*/
 #include "stm32l0xx_hal.h"
 
@@ -214,16 +174,16 @@
 /* Literal set to maximum value (refer to device datasheet,                   */
 /* parameter "tSTART").                                                       */
 /* Unit: us                                                                   */
-#define COMP_DELAY_STARTUP_US             (25U)  /*!< Delay for COMP startup time */
+#define COMP_DELAY_STARTUP_US             ((uint32_t) 25U)  /*!< Delay for COMP startup time */
 
 /* Delay for COMP voltage scaler stabilization time (voltage from VrefInt,    */
 /* delay based on VrefInt startup time).                                      */
 /* Literal set to maximum value (refer to device datasheet,                   */
 /* parameter "TVREFINT").                                                     */
 /* Unit: us                                                                   */
-#define COMP_DELAY_VOLTAGE_SCALER_STAB_US (3000U)  /*!< Delay for COMP voltage scaler stabilization time */
+#define COMP_DELAY_VOLTAGE_SCALER_STAB_US ((uint32_t)3000U)  /*!< Delay for COMP voltage scaler stabilization time */
 
-#define COMP_OUTPUT_LEVEL_BITOFFSET_POS  (30U)
+#define COMP_OUTPUT_LEVEL_BITOFFSET_POS  ((uint32_t)  30U)
 
 #define C_REV_ID_A              0x1000U /* Cut1.0 */
 #define C_REV_ID_Z              0x1008U /* Cut1.1 */
@@ -308,21 +268,8 @@ HAL_StatusTypeDef HAL_COMP_Init(COMP_HandleTypeDef *hcomp)
       /*       in "HAL_COMP_MspInit()".                                       */
       __HAL_RCC_SYSCFG_CLK_ENABLE();
       
-#if (USE_HAL_COMP_REGISTER_CALLBACKS == 1)
-      /* Init the COMP Callback settings */
-      hcomp->TriggerCallback = HAL_COMP_TriggerCallback; /* Legacy weak callback */
-
-      if (hcomp->MspInitCallback == NULL)
-      {
-        hcomp->MspInitCallback = HAL_COMP_MspInit; /* Legacy weak MspInit  */
-      }
-      
-      /* Init the low level hardware */
-      hcomp->MspInitCallback(hcomp);
-#else
       /* Init the low level hardware */
       HAL_COMP_MspInit(hcomp);
-#endif /* USE_HAL_COMP_REGISTER_CALLBACKS */
     }
     
     /* Set COMP parameters */
@@ -347,8 +294,7 @@ HAL_StatusTypeDef HAL_COMP_Init(COMP_HandleTypeDef *hcomp)
         /* Memorize voltage scaler state before initialization */
         comp_voltage_scaler_not_initialized = (READ_BIT(SYSCFG->CFGR3, SYSCFG_CFGR3_ENBUFLP_VREFINT_COMP) == 0U);
         
-        SET_BIT(SYSCFG->CFGR3, SYSCFG_CFGR3_EN_VREFINT           |
-                               SYSCFG_CFGR3_ENBUFLP_VREFINT_COMP  );
+        SET_BIT(SYSCFG->CFGR3, SYSCFG_CFGR3_ENBUFLP_VREFINT_COMP  );
         
         /* Delay for COMP scaler bridge voltage stabilization */
         /* Apply the delay if voltage scaler bridge is enabled for the first time */
@@ -375,11 +321,11 @@ HAL_StatusTypeDef HAL_COMP_Init(COMP_HandleTypeDef *hcomp)
         /* Note : COMP1 can be connected to the input 1 of LPTIM if requested */
         assert_param(IS_COMP1_LPTIMCONNECTION(hcomp->Init.LPTIMConnection));
         
-        /* Note: Compatibility with previous driver version using             */
-        /* generic literal COMP_LPTIMCONNECTION_ENABLED corresponding         */
-        /* to LPTIM input 1 for COMP1.                                        */
+        if (hcomp->Init.LPTIMConnection == COMP_LPTIMCONNECTION_IN1_ENABLED)
+        {
           tmp_csr |= (COMP_CSR_COMP1LPTIM1IN1);
         }
+      }
       else
       {
         /* Note : COMP2 can be connected to input 1 or input 2 of LPTIM if requested */
@@ -391,11 +337,6 @@ HAL_StatusTypeDef HAL_COMP_Init(COMP_HandleTypeDef *hcomp)
           tmp_csr |= (COMP_CSR_COMP2LPTIM1IN1);
           break;
         case  COMP_LPTIMCONNECTION_IN2_ENABLED :
-        default :
-          /* Note: Default case for compatibility with previous driver version*/
-          /* using generic literal COMP_LPTIMCONNECTION_ENABLED corresponding */
-          /* to LPTIM input 2 for COMP2.                                      */
-          
           /* Check the MCU_ID in order to allow or not the COMP2 connection to LPTIM input 2 */
           if (((HAL_GetDEVID() == C_DEV_ID_L073) && (HAL_GetREVID() == C_REV_ID_A))
                             ||
@@ -412,6 +353,8 @@ HAL_StatusTypeDef HAL_COMP_Init(COMP_HandleTypeDef *hcomp)
           {
             tmp_csr |= (COMP_CSR_COMP2LPTIM1IN2);
           }
+          break;
+        default :
           break;
         }
       }
@@ -543,18 +486,8 @@ HAL_StatusTypeDef HAL_COMP_DeInit(COMP_HandleTypeDef *hcomp)
     /* Set COMP_CSR register to reset value */
     WRITE_REG(hcomp->Instance->CSR, 0x00000000U);
     
-#if (USE_HAL_COMP_REGISTER_CALLBACKS == 1)
-    if (hcomp->MspDeInitCallback == NULL)
-    {
-      hcomp->MspDeInitCallback = HAL_COMP_MspDeInit; /* Legacy weak MspDeInit  */
-    }
-    
-    /* DeInit the low level hardware: GPIO, CLOCK, NVIC */
-    hcomp->MspDeInitCallback(hcomp);
-#else
-    /* DeInit the low level hardware: GPIO, CLOCK, NVIC */
+    /* DeInit the low level hardware: SYSCFG, GPIO, CLOCK and NVIC */
     HAL_COMP_MspDeInit(hcomp);
-#endif /* USE_HAL_COMP_REGISTER_CALLBACKS */
     
     /* Set HAL COMP handle state */
     hcomp->State = HAL_COMP_STATE_RESET;
@@ -595,166 +528,6 @@ __weak void HAL_COMP_MspDeInit(COMP_HandleTypeDef *hcomp)
             the HAL_COMP_MspDeInit could be implemented in the user file
    */
 }
-
-#if (USE_HAL_COMP_REGISTER_CALLBACKS == 1)
-/**
-  * @brief  Register a User COMP Callback
-  *         To be used instead of the weak predefined callback
-  * @param  hcomp Pointer to a COMP_HandleTypeDef structure that contains
-  *                the configuration information for the specified COMP.
-  * @param  CallbackID ID of the callback to be registered
-  *         This parameter can be one of the following values:
-  *          @arg @ref HAL_COMP_TRIGGER_CB_ID Trigger callback ID
-  *          @arg @ref HAL_COMP_MSPINIT_CB_ID MspInit callback ID
-  *          @arg @ref HAL_COMP_MSPDEINIT_CB_ID MspDeInit callback ID
-  * @param  pCallback pointer to the Callback function
-  * @retval HAL status
-  */
-HAL_StatusTypeDef HAL_COMP_RegisterCallback(COMP_HandleTypeDef *hcomp, HAL_COMP_CallbackIDTypeDef CallbackID, pCOMP_CallbackTypeDef pCallback)
-{
-  HAL_StatusTypeDef status = HAL_OK;
-  
-  if (pCallback == NULL)
-  {
-    /* Update the error code */
-    hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-
-    return HAL_ERROR;
-  }
-  
-  if (HAL_COMP_STATE_READY == hcomp->State)
-  {
-    switch (CallbackID)
-    {
-      case HAL_COMP_TRIGGER_CB_ID :
-        hcomp->TriggerCallback = pCallback;
-        break;
-      
-      case HAL_COMP_MSPINIT_CB_ID :
-        hcomp->MspInitCallback = pCallback;
-        break;
-      
-      case HAL_COMP_MSPDEINIT_CB_ID :
-        hcomp->MspDeInitCallback = pCallback;
-        break;
-      
-      default :
-        /* Update the error code */
-        hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-        
-        /* Return error status */
-        status = HAL_ERROR;
-        break;
-    }
-  }
-  else if (HAL_COMP_STATE_RESET == hcomp->State)
-  {
-    switch (CallbackID)
-    {
-      case HAL_COMP_MSPINIT_CB_ID :
-        hcomp->MspInitCallback = pCallback;
-        break;
-      
-      case HAL_COMP_MSPDEINIT_CB_ID :
-        hcomp->MspDeInitCallback = pCallback;
-        break;
-      
-      default :
-        /* Update the error code */
-        hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-        
-        /* Return error status */
-        status = HAL_ERROR;
-        break;
-    }
-  }
-  else
-  {
-    /* Update the error code */
-    hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-    
-    /* Return error status */
-    status =  HAL_ERROR;
-  }
-  
-  return status;
-}
-
-/**
-  * @brief  Unregister a COMP Callback
-  *         COMP callback is redirected to the weak predefined callback
-  * @param  hcomp Pointer to a COMP_HandleTypeDef structure that contains
-  *                the configuration information for the specified COMP.
-  * @param  CallbackID ID of the callback to be unregistered
-  *         This parameter can be one of the following values:
-  *          @arg @ref HAL_COMP_TRIGGER_CB_ID Trigger callback ID
-  *          @arg @ref HAL_COMP_MSPINIT_CB_ID MspInit callback ID
-  *          @arg @ref HAL_COMP_MSPDEINIT_CB_ID MspDeInit callback ID
-  * @retval HAL status
-  */
-HAL_StatusTypeDef HAL_COMP_UnRegisterCallback(COMP_HandleTypeDef *hcomp, HAL_COMP_CallbackIDTypeDef CallbackID)
-{
-  HAL_StatusTypeDef status = HAL_OK;
-
-  if (HAL_COMP_STATE_READY == hcomp->State)
-  {
-    switch (CallbackID)
-    {
-      case HAL_COMP_TRIGGER_CB_ID :
-        hcomp->TriggerCallback = HAL_COMP_TriggerCallback;         /* Legacy weak callback */
-        break;
-      
-      case HAL_COMP_MSPINIT_CB_ID :
-        hcomp->MspInitCallback = HAL_COMP_MspInit;                 /* Legacy weak MspInit */
-        break;
-
-      case HAL_COMP_MSPDEINIT_CB_ID :
-        hcomp->MspDeInitCallback = HAL_COMP_MspDeInit;             /* Legacy weak MspDeInit */
-        break;
-
-      default :
-        /* Update the error code */
-        hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-
-        /* Return error status */
-        status =  HAL_ERROR;
-        break;
-    }
-  }
-  else if (HAL_COMP_STATE_RESET == hcomp->State)
-  {
-    switch (CallbackID)
-    {
-      case HAL_COMP_MSPINIT_CB_ID :
-        hcomp->MspInitCallback = HAL_COMP_MspInit;                 /* Legacy weak MspInit */
-        break;
-
-      case HAL_COMP_MSPDEINIT_CB_ID :
-        hcomp->MspDeInitCallback = HAL_COMP_MspDeInit;             /* Legacy weak MspDeInit */
-        break;
-
-      default :
-        /* Update the error code */
-        hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-
-        /* Return error status */
-        status =  HAL_ERROR;
-        break;
-    }
-  }
-  else
-  {
-    /* Update the error code */
-    hcomp->ErrorCode |= HAL_COMP_ERROR_INVALID_CALLBACK;
-
-    /* Return error status */
-    status =  HAL_ERROR;
-  }
-
-  return status;
-}
-
-#endif /* USE_HAL_COMP_REGISTER_CALLBACKS */
 
 /**
   * @}
@@ -890,12 +663,8 @@ void HAL_COMP_IRQHandler(COMP_HandleTypeDef *hcomp)
       WRITE_REG(EXTI->PR, exti_line);
     }
     
-    /* COMP trigger callback */
-#if (USE_HAL_COMP_REGISTER_CALLBACKS == 1)
-    hcomp->TriggerCallback(hcomp);
-#else
+    /* COMP trigger user callback */
     HAL_COMP_TriggerCallback(hcomp);
-#endif /* USE_HAL_COMP_REGISTER_CALLBACKS */
   }
 }
 
@@ -981,7 +750,7 @@ uint32_t HAL_COMP_GetOutputLevel(COMP_HandleTypeDef *hcomp)
 }
 
 /**
-  * @brief  Comparator trigger callback.
+  * @brief  Comparator callback.
   * @param  hcomp  COMP handle
   * @retval None
   */
@@ -1035,19 +804,6 @@ HAL_COMP_StateTypeDef HAL_COMP_GetState(COMP_HandleTypeDef *hcomp)
 }
 
 /**
-  * @brief  Return the COMP error code.
-  * @param hcomp COMP handle
-  * @retval COMP error code
-  */
-uint32_t HAL_COMP_GetError(COMP_HandleTypeDef *hcomp)
-{
-  /* Check the parameters */
-  assert_param(IS_COMP_ALL_INSTANCE(hcomp->Instance));
-  
-  return hcomp->ErrorCode;
-}
-
-/**
   * @}
   */
 
@@ -1064,5 +820,4 @@ uint32_t HAL_COMP_GetError(COMP_HandleTypeDef *hcomp)
   * @}
   */
 
-#endif /* !defined (STM32L010xB) && !defined (STM32L010x8) && !defined (STM32L010x6) && !defined (STM32L010x4) */
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
