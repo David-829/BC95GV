@@ -7,6 +7,11 @@ static uint32_t coap_parameters[32]={0};
 static uint32_t mqtt_parameters_basic[32]={0};
 static uint32_t mqtt_parameters_topic[32]={0};
 static uint8_t  noud_flags = 0;
+uint8_t set_dis;
+uint8_t set_acclev;
+uint8_t set_speedlev;
+uint16_t dis_delay1;
+uint16_t dis_delay2;
 int8_t tempMIN,tempMAX=0;
 uint8_t phMIN,phMAX=0;
 uint16_t lddsMIN,lddsMAX=0;
@@ -885,6 +890,153 @@ ATEerror_t at_lddsalarm_get(const char *param)
 	
 	return AT_OK;	
 }
+/************** 			AT+SMDD		**************/
+ATEerror_t at_smdd_get(const char *param)
+{
+	if(keep)
+		printf(AT SMDD"=");
+	printf("%d\r\n",set_dis);	
+	return AT_OK;
+}
+
+ATEerror_t at_smdd_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint8_t status = atoi((param+(pos-param)+1));
+	if(status==5||status==10)
+	{
+							  set_dis=status;
+		            HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
+							  HAL_Delay(500);
+								LMDS_Init(uart1_Init,TXS0102_IoInit);
+							  LMDS_setdistance(set_dis);
+								LMDS_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+								HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+	}
+	else
+	{
+		return AT_PARAM_ERROR;	
+	}
+	return AT_OK;
+}
+/************** 			AT+SAL		**************/
+ATEerror_t at_sal_get(const char *param)
+{
+	if(keep)
+		printf(AT SAL"=");
+	printf("%d\r\n",set_acclev);	
+	return AT_OK;
+}
+
+ATEerror_t at_sal_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint8_t status = atoi((param+(pos-param)+1));
+	if(status<3)
+	{
+							  set_acclev=status;
+		            HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
+							  HAL_Delay(500);
+								LMDS_Init(uart1_Init,TXS0102_IoInit);
+							  LMDS_setalevel(set_acclev);
+								LMDS_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+								HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+	}
+	else
+	{
+		return AT_PARAM_ERROR;	
+	}
+	return AT_OK;
+}
+/************** 			AT+SSL		**************/
+ATEerror_t at_ssl_get(const char *param)
+{
+	if(keep)
+		printf(AT SSL"=");
+	printf("%d\r\n",set_speedlev);	
+	return AT_OK;
+}
+
+ATEerror_t at_ssl_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint8_t status = atoi((param+(pos-param)+1));
+	if(status<3)
+	{
+							  set_speedlev=status;
+		            HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
+							  HAL_Delay(500);
+								LMDS_Init(uart1_Init,TXS0102_IoInit);
+							  LMDS_setspeed(set_speedlev);
+								LMDS_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+								HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+	}
+	else
+	{
+		return AT_PARAM_ERROR;	
+	}
+	return AT_OK;
+}
+
+/************** 			AT+DQUE		**************/
+ATEerror_t at_query_run(const char *param)
+{
+		            HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
+							  HAL_Delay(500);
+								LMDS_Init(uart1_Init,TXS0102_IoInit);
+							  LMDS_query();
+								LMDS_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+								HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+
+	return AT_OK;
+}
+
+/************** 			AT+CD1EL		 **************/
+ATEerror_t at_cdel1_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint16_t temp = atoi((param+(pos-param)+1));
+	if(temp>0 && temp<=3500)
+	{
+		dis_delay1=temp;
+	}
+	else
+	{
+			return AT_PARAM_ERROR;
+	}
+  return AT_OK;
+}
+ATEerror_t at_cdel1_get(const char *param)
+{
+	if(keep)
+		printf(AT CD1EL"=");
+	printf("%d\r\n",dis_delay1);
+  return AT_OK;
+}
+
+/************** 			AT+CD2EL		 **************/
+ATEerror_t at_cdel2_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint16_t temp = atoi((param+(pos-param)+1));
+	if(temp>0 && temp<=3500)
+	{
+		dis_delay2=temp;
+	}
+	else
+	{
+			return AT_PARAM_ERROR;
+	}
+  return AT_OK;
+}
+ATEerror_t at_cdel2_get(const char *param)
+{
+	if(keep)
+		printf(AT CD2EL"=");
+	printf("%d\r\n",dis_delay2);
+  return AT_OK;
+}
+
 /************** 			AT+GETSENSORVALUE		 **************/
 ATEerror_t at_getsensorvalue_set(const char *param)
 {
@@ -989,6 +1141,8 @@ void config_Set(void)
 	general_parameters[21]= lddsMAX<<16 | lddsMIN;	
     general_parameters[23]=sys.csq_time <<8| noud_flags;	
 	general_parameters[22]=(soiltempMAX&0xff)<<24 | (soiltempMIN&0xff) <<16 	| soilhumMAX<<8 | soilhumMIN;	
+	general_parameters[23]=set_dis<<24 |set_acclev<<16 	| set_speedlev<<8;
+	general_parameters[24]=dis_delay1<<16 	| dis_delay2;
 	for(uint8_t i=0,j=0;i<strlen((char*)user.deui);i=i+4,j++)
 			general_parameters[7+j]=user.deui[i+0]<<24 | user.deui[i+1]<<16 | user.deui[i+2]<<8 | user.deui[i+3];
 	
@@ -1049,6 +1203,23 @@ void config_Get(void)
 	}
 	user_main_info("PWD:%s",sys.pwd);
 	
+	set_dis = FLASH_read(add+92) >>24& 0x000000FF;
+	if(set_dis == 0)
+		set_dis = 10;	
+	
+	set_acclev = FLASH_read(add+92) >>16& 0x000000FF;
+	if(set_acclev == 0)
+		set_acclev = 1;	
+	set_speedlev = FLASH_read(add+92) >>8& 0x000000FF;	
+	if(set_speedlev == 0)
+		set_speedlev = 1;	
+		dis_delay1 = FLASH_read(add+96) >>16 &0xFFFF;
+	if(dis_delay1 == 0)
+		dis_delay1 = 500;	
+	
+		dis_delay2 = FLASH_read(add+96) &0xFFFF;
+	if(dis_delay2 == 0)
+		dis_delay2 = 1200;	
 	sys.mod = FLASH_read(add+8) >>24;
 	if(sys.mod == 0 || sys.mod > model1)
 		sys.mod = model1;

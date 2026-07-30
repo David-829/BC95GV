@@ -47,6 +47,12 @@
 #define LDDSALARM     "+LDDSALARM"
 #define SOILTEMPALARM     "+SOILTEMPALARM"
 #define SOILHUMALARM       "+SOILHUMALARM"
+#define SMDD   			"+SMDD"
+#define SAL    			"+SAL"
+#define SSL    			"+SSL"
+#define DQUE    			"+DQUE"
+#define CD1EL    			"+CD1EL"
+#define CD2EL    			"+CD2EL"
 #define GETSENSORVALUE      "+GETSENSORVALUE"
 #define FBAND      "+FBAND" 	//Automatically modify the frequency band
 #define TR      	 "+TR" 			//Time recording 
@@ -161,6 +167,23 @@ ATEerror_t at_soiltempalarm_get(const char *param);
 ATEerror_t at_soilhumalarm_set(const char *param);
 
 ATEerror_t at_soilhumalarm_get(const char *param);
+
+ATEerror_t at_smdd_set(const char *param);
+ATEerror_t at_smdd_get(const char *param);
+
+ATEerror_t at_sal_set(const char *param);
+ATEerror_t at_sal_get(const char *param);
+
+ATEerror_t at_ssl_set(const char *param);
+ATEerror_t at_ssl_get(const char *param);
+
+ATEerror_t at_query_run(const char *param);
+
+ATEerror_t at_cdel1_set(const char *param);
+ATEerror_t at_cdel1_get(const char *param);
+
+ATEerror_t at_cdel2_set(const char *param);
+ATEerror_t at_cdel2_get(const char *param);
 
 ATEerror_t at_getsensorvalue_set(const char *param);
 
@@ -511,6 +534,72 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_lddsalarm_set,
     .run = at_return_error,
 	}, 
+#endif	
+	
+#if NMDS120	
+	{
+	  .string = AT SMDD,
+    .size_string = sizeof(AT SMDD) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT SMDD ":Get or set the maximum detection distance(5:5 meters,10:meters) \r\n\r\n",
+#endif
+    .get = at_smdd_get,
+    .set = at_smdd_set,
+    .run = at_return_error,
+	},
+
+		{
+	  .string = AT SAL,
+    .size_string = sizeof(AT SAL) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT SAL ":Get or set the accuracy level(0:10mm,1:5mm,2:2mm)\r\n",
+#endif
+    .get = at_sal_get,
+    .set = at_sal_set,
+    .run = at_return_error,
+	}, 
+	{
+	  .string = AT SSL,
+    .size_string = sizeof(AT SSL) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT SSL ":Get or set the speed level(0:slower,1:ordinary,2:fastest)\r\n",
+#endif
+    .get = at_ssl_get,
+    .set = at_ssl_set,
+    .run = at_return_error,
+	},
+
+		{
+	  .string = AT DQUE,
+    .size_string = sizeof(AT DQUE) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT DQUE ":Query sensor parameters\r\n",
+#endif
+    .get = at_return_error,
+    .set = at_return_error,
+    .run = at_query_run,
+	}, 
+	{
+	  .string = AT CD1EL,
+    .size_string = sizeof(AT CD1EL) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT CD1EL ":Get or Set Command delay of sensors 1\r\n",
+#endif
+    .get = at_cdel1_get,
+    .set = at_cdel1_set,
+    .run = at_return_error,
+	},
+
+		{
+	  .string = AT CD2EL,
+    .size_string = sizeof(AT CD2EL) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT CD2EL ":Get or Set Command delay of sensors 2\r\n",
+#endif
+    .get = at_cdel2_get,
+    .set = at_cdel2_set,
+    .run = at_return_error,
+	}, 		
 #endif	
 	
 #if NSE01		

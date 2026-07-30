@@ -41,7 +41,7 @@
 #if NSPH01
 #define AT_VERSION_STRING 	"v1.3.0"
 #elif NMDS120
-#define AT_VERSION_STRING 	"v1.2.0"
+#define AT_VERSION_STRING 	"v1.3.0"
 #else
 #define AT_VERSION_STRING 	"v1.5.4"
 #endif
