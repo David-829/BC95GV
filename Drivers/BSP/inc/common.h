@@ -39,11 +39,11 @@
  * @retval None
  */
 #if NSPH01
-#define AT_VERSION_STRING 	"v1.2.3"
+#define AT_VERSION_STRING 	"v1.3.0"
 #elif NMDS120
-#define AT_VERSION_STRING 	"v1.1.0"
+#define AT_VERSION_STRING 	"v1.2.0"
 #else
-#define AT_VERSION_STRING 	"v1.5.3"
+#define AT_VERSION_STRING 	"v1.5.4"
 #endif
 
 #define stack 							"D-BC95-003"
@@ -95,7 +95,7 @@ typedef struct
 {
 	uint8_t  deui[16];
 	uint8_t  add[70];
-	uint8_t  add_ip[25];
+	uint8_t  add_ip[45];
 	uint8_t  dns_add[16];
 	uint8_t  apn[21];
 	uint8_t  uri[128];

@@ -338,7 +338,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_HAL_DRIVER,STM32L072xx,NMDS120</Define>
+              <Define>USE_HAL_DRIVER,STM32L072xx,NDDS75</Define>
               <Undefine></Undefine>
               <IncludePath>../Inc;                          ../Drivers/STM32L0xx_HAL_Driver/Inc;                          ../Drivers/STM32L0xx_HAL_Driver/Inc/Legacy;                          ../Drivers/CMSIS/Device/ST/STM32L0xx/Include;                          ../Drivers/CMSIS/Include;                          ..\Drivers\BSP\inc;                          ..\Drivers\LWM2M</IncludePath>
             </VariousControls>
