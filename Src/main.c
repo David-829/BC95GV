@@ -21,7 +21,6 @@
 #include "main.h"
 #include "adc.h"
 #include "dma.h"
-#include "i2c.h"
 #include "iwdg.h"
 #include "usart.h"
 #include "rtc.h"
@@ -65,8 +64,12 @@ static uint16_t rxlen = 0;
 static uint8_t  rxDATA[300]={0};
 static uint8_t  uart2_recieve_flag = 0;
 
-static uint8_t rxbuf_lp[5] = {0};
+static uint8_t rxbuf_lp;
 static uint8_t lpuart_recieve_flag = 0;
+
+uint8_t rxbuf_u1 = 0; 	//usart1
+uint8_t rxDATA_u1[100]={0};
+uint8_t rxlen_u1 = 0;
 extern uint8_t tcp_flags;
 extern uint8_t getsensorvalue_flag;
 static uint8_t pwd_time_count = 0;			//Password time count times
@@ -76,11 +79,15 @@ static uint16_t dns_time_count = 0;			//DNS time count times
 static uint8_t task_num = _AT_IDLE;			//NB task directory
 
 static uint8_t error_num = 0;				    //Error count
-extern uint8_t dns_id_flags;
-extern uint8_t 	bc35tobc95_flags;
-static uint8_t dns_reset_num;
+
 static uint8_t uplink_time_num = 0;
 extern uint8_t alarm_flags;
+extern uint8_t dns_id_flags;
+extern uint8_t 	bc35tobc95_flags;
+extern bool phcal_flag;
+static uint8_t dns_reset_num;
+extern uint16_t GPIO_PIN_FLAGS_EN;
+extern uint16_t GPIO_PIN_FLAGS_DIS;
 uint8_t join_network_num = 0;				  
 uint8_t join_network_flag = 0;	
 uint8_t join_network_time = 0;
@@ -91,6 +98,7 @@ uint8_t join_network_timer = 0;
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
 static void USERTASK(void);
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -125,31 +133,32 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
-  MX_GPIO_Init();
-  MX_DMA_Init();
+  MX_GPIO_Init(); 
+	MX_DMA_Init();
   MX_USART2_UART_Init();
   MX_LPUART1_UART_Init();
-#ifndef ST_DEBUG
   MX_IWDG_Init();
-#endif
   MX_RTC_Init();
-  MX_ADC_Init();
-  MX_I2C1_Init();
+  MX_ADC_Init(); 
+  MX_USART1_UART_Init();
+#if NSPH01	
+  MX_USART5_UART_Init();
+#endif
   /* USER CODE BEGIN 2 */
 	new_firmware_update();
 	config_Get();
-	shtDataINIT();
-	i2c_device_detection();
+	nbDataINIT();
 	reboot_information_print();
 	product_information_print();
+	sensor_connect_detection();
 	led_on(1000);
 	HAL_Delay(3000);
 	HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
-	HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);
+	HAL_UART_Receive_IT(&hlpuart1,(uint8_t*)&rxbuf_lp,RXSIZE);
 	My_UARTEx_StopModeWakeUp(&huart2);				//Enable serial port wake up
 	My_UARTEx_StopModeWakeUp(&hlpuart1);			//Enable serial port wake up
   /* USER CODE END 2 */
-	
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 #ifdef NBIOT
@@ -211,6 +220,18 @@ int main(void)
 					nb.uplink_flag = send;
 				  alarm_flags=0;	
 	}
+#if NSPH01			
+			if(phcal_flag == true)
+			{
+			phcal_flag = false;
+			HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
+	    HAL_IWDG_Refresh(&hiwdg);
+			HAL_Delay(2000);
+	    HAL_IWDG_Refresh(&hiwdg);
+			PH_Calibration(sys.phcal);	
+			HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);	
+			}
+#endif
 #endif
 		
 		USERTASK();
@@ -272,11 +293,11 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
-  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART2|RCC_PERIPHCLK_LPUART1
-                              |RCC_PERIPHCLK_I2C1|RCC_PERIPHCLK_RTC;
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1|RCC_PERIPHCLK_USART2
+                              |RCC_PERIPHCLK_LPUART1|RCC_PERIPHCLK_RTC;
+  PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_HSI;
   PeriphClkInit.Usart2ClockSelection = RCC_USART2CLKSOURCE_HSI;
   PeriphClkInit.Lpuart1ClockSelection = RCC_LPUART1CLKSOURCE_HSI;
-  PeriphClkInit.I2c1ClockSelection = RCC_I2C1CLKSOURCE_PCLK1;
   PeriphClkInit.RTCClockSelection = RCC_RTCCLKSOURCE_LSE;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
@@ -336,21 +357,67 @@ static void USERTASK(void)
 		lpuart_recieve_flag = 0;
 		memset(nb.usart.data,0,NB_RX_SIZE);
 	}
-
+	
 	if(sys.tr_flag==1 && nb.uplink_flag !=send)
 	{
+		#if NSPH01
 		sys.tr_count = sys.tr_time/10;
-#ifdef SHT2x
-			sht20Data();
-#elif SHT3x
-			sht31Data();
-#endif
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
+		HAL_Delay(1000);
+		PH_Init(MAX3485ESA_IoInit);
+		PH_getData();
+		PH_DeInit(MAX3485ESA_DeInit);
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
 		nb_cclk_run(NULL);
 		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
-		shtDataWrite();
-        watch_SHT();
+		nbDataWrite();
+		watch_PH();
 		sys.tr_flag = 0;
+		#elif (NDDS75 || NDDS20 || NDDS45)
+		sys.tr_count = sys.tr_time/10;
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
+		HAL_Delay(2000);
+		ULT_Init(uart1_Init,TXS0102_IoInit);
+		ULT_getData(&huart1,TXS0102_OUT_State);
+		ULT_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+		ULT_Data_processing();	
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
+		nb_cclk_run(NULL);
+		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
+		nbDataWrite();
+		watch_LDDS();
+		sys.tr_flag = 0;	
+		#elif NMDS120
+		sys.tr_count = sys.tr_time/10;
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
+		HAL_Delay(2000);
+		LMDS_Init(uart1_Init,TXS0102_IoInit);
+		LMDS_getData();
+		LMDS_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+		LMDS_Data_processing();	
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
+		nb_cclk_run(NULL);
+		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
+		nbDataWrite();
+		watch_LDDS();
+		sys.tr_flag = 0;	
+		#elif NSE01
+		sys.tr_count = sys.tr_time/10;
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
+		HAL_Delay(1000);
+    SOIL_Init(uart1_Init,TXS0102_IoInit);
+		SOIL_getData(&huart1,TXS0102_OUT_State);	
+		SOIL_getData2(&huart1,TXS0102_OUT_State);
+		SOIL_DeInit(uart1_IoDeInit,TXS0102_DeInit);
+		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
+		nb_cclk_run(NULL);
+		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
+		nbDataWrite();
+		watch_SOIL();
+		sys.tr_flag = 0;
+		#endif
 	}
+	
 	if(nb.recieve_flag == NB_RECIEVE && nb.dns_flag == running)
 	{
 		int dns_num=3;
@@ -373,23 +440,21 @@ static void USERTASK(void)
 		}
 	  }
 	}
-	
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
 	if(huart == &hlpuart1)
 	{
-		nb.usart.data[nb.usart.len++] = rxbuf_lp[0];	
+		nb.usart.data[nb.usart.len++] = rxbuf_lp;	
 		if(task_num == _AT_IDLE)
 		{
-			if(rxbuf_lp[1] == '\r' && rxbuf_lp[0] == '\n')
+			if(rxbuf_lp == '\r' || rxbuf_lp == '\n')
 			{
 				lpuart_recieve_flag = 1;
 			}
 		}
-		rxbuf_lp[1] = rxbuf_lp[0];
-		HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);		
+		HAL_UART_Receive_IT(&hlpuart1,(uint8_t*)&rxbuf_lp,RXSIZE);		
 	}
 	else if(huart == &huart2)
 	{
@@ -399,6 +464,18 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 			uart2_recieve_flag = 1;		
 		}
 		HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
+	}
+	else if(huart == &huart1)
+	{
+		if(rxlen_u1 < 40)
+			rxDATA_u1[rxlen_u1++] = rxbuf_u1;
+		HAL_UART_Receive_IT(&huart1,(uint8_t*)&rxbuf_u1,RXSIZE);
+	}
+	else if(huart == &huart5)
+	{
+		if(rxlen_u1 < 100)
+			rxDATA_u1[rxlen_u1++] = rxbuf_u1;
+		HAL_UART_Receive_IT(&huart5,(uint8_t*)&rxbuf_u1,RXSIZE);	
 	}
 }
 
@@ -411,7 +488,6 @@ void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 		task_num = _AT_CSQ;
 		nb.uplink_flag = send;
 	}
-
 	LPM_DisableStopMode();
 }
 
@@ -429,17 +505,15 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 			pwd_time_count = 0;
 			HAL_UART_Transmit(&huart2,(uint8_t*)"Password timeout\r\n",20,20);
 		}
-	}	
+	}
 #endif	
 
-	
 	if(nb.net_flag == fail && join_network_flag==1)
 	{
 		task_num = _AT_CSQ;
     join_network_timer=1;
     join_network_flag=0;
 	}
-
 	if(nb.net_flag == success && nb.uplink_flag == send)
 	{
 		uplink_time_num++;
@@ -463,7 +537,7 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 	}
 	else 
 		uplink_time_num = 0;
-
+	
 	if(dns_id_flags==1)
 	{
 		dns_time_count++;
@@ -496,26 +570,24 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 }
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{	
-	if(GPIO_Pin == GPIO_PIN_14)
-	{		
-		if(sys.mod == model6)
-			sensor.exit_count++;
-		else if(nb.net_flag == success && sys.mod != model6 && (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE))
+{
+	if(GPIO_Pin == GPIO_PIN_12)
+	{
+		if(nb.net_flag == success && (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE))
 		{
 			if(nb.uplink_flag == no_status)
 			{
 			task_num = _AT_CSQ;
 		  nb.uplink_flag = send;
 			sys.exit_flag = 1;
-			//sensor.exit_state = HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)==1?1:2;
-			sensor.exit_state = 1;
+			sensor.exit_flag = 1;
 			LPM_DisableStopMode();	
 			}
 		}
 	}
+//	else if(GPIO_Pin == GPIO_PIN_13 && nb.uplink_flag == send && sys.protocol != COAP_PRO)
 	else if(GPIO_Pin == GPIO_PIN_13)
-	{		
+	{
 		nb.recieve_flag = NB_RECIEVE;
 	}
 }
@@ -563,7 +635,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 //						break;
 //    }
 //		MX_LPUART1_UART_Init();
-//		HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);
+//		HAL_UART_Receive_IT(&hlpuart1,(uint8_t*)&rxbuf_lp,RXSIZE);
 //	}
 //	else	if(huart == (&huart2))
 //	{

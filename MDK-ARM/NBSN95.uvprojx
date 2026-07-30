@@ -329,8 +329,8 @@
             <uC99>1</uC99>
             <uGnu>0</uGnu>
             <useXO>0</useXO>
-            <v6Lang>1</v6Lang>
-            <v6LangP>1</v6LangP>
+            <v6Lang>3</v6Lang>
+            <v6LangP>3</v6LangP>
             <vShortEn>1</vShortEn>
             <vShortWch>1</vShortWch>
             <v6Lto>0</v6Lto>
@@ -338,9 +338,9 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_HAL_DRIVER,STM32L072xx,SHT3x</Define>
+              <Define>USE_HAL_DRIVER,STM32L072xx,NMDS120</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;               ../Drivers/STM32L0xx_HAL_Driver/Inc;               ../Drivers/STM32L0xx_HAL_Driver/Inc/Legacy;               ../Drivers/CMSIS/Device/ST/STM32L0xx/Include;               ../Drivers/CMSIS/Include;               ..\Drivers\BSP\inc;               ..\Drivers\LWM2M</IncludePath>
+              <IncludePath>../Inc;                          ../Drivers/STM32L0xx_HAL_Driver/Inc;                          ../Drivers/STM32L0xx_HAL_Driver/Inc/Legacy;                          ../Drivers/CMSIS/Device/ST/STM32L0xx/Include;                          ../Drivers/CMSIS/Include;                          ..\Drivers\BSP\inc;                          ..\Drivers\LWM2M</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -413,11 +413,6 @@
               <FileName>dma.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Src/dma.c</FilePath>
-            </File>
-            <File>
-              <FileName>i2c.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Src/i2c.c</FilePath>
               <FileOption>
                 <CommonProperty>
                   <UseCPPCompiler>2</UseCPPCompiler>
@@ -531,19 +526,34 @@
               <FilePath>..\Drivers\BSP\src\time_server.c</FilePath>
             </File>
             <File>
-              <FileName>sht20.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Drivers\BSP\src\sht20.c</FilePath>
-            </File>
-            <File>
-              <FileName>sht31.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Drivers\BSP\src\sht31.c</FilePath>
-            </File>
-            <File>
               <FileName>ds18b20.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Drivers\BSP\src\ds18b20.c</FilePath>
+            </File>
+            <File>
+              <FileName>ult.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\ult.c</FilePath>
+            </File>
+            <File>
+              <FileName>txs0102.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\txs0102.c</FilePath>
+            </File>
+            <File>
+              <FileName>soil.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\soil.c</FilePath>
+            </File>
+            <File>
+              <FileName>ph.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\ph.c</FilePath>
+            </File>
+            <File>
+              <FileName>lmds120.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\lmds120.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -783,8 +793,8 @@
   <RTE>
     <apis/>
     <components>
-      <component Cclass="CMSIS" Cgroup="CORE" Cvendor="ARM" Cversion="4.3.0" condition="CMSIS Core">
-        <package name="CMSIS" schemaVersion="1.3" url="http://www.keil.com/pack/" vendor="ARM" version="4.5.0"/>
+      <component Cclass="CMSIS" Cgroup="CORE" Cvendor="ARM" Cversion="5.4.0" condition="ARMv6_7_8-M Device">
+        <package name="CMSIS" schemaVersion="1.3" url="http://www.keil.com/pack/" vendor="ARM" version="5.7.0"/>
         <targetInfos>
           <targetInfo name="NBSN95"/>
         </targetInfos>

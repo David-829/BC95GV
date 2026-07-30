@@ -132,7 +132,7 @@ NB_TaskStatus nb_cimi_get(const char* param)
 }
 
 /**
-	* @brief  AT_CFUN : get/set UE Functionality
+	* @brief  AT_CFUN : run/get/set UE Functionality
   * @param  Instruction parameter
   * @retval NB_TaskStatus
   */
@@ -148,8 +148,10 @@ NB_TaskStatus nb_cfun_run(const char* param)
 			break;
 		}
 	}
+	
 	return NBTask[_AT_CFUN].nb_cmd_status;
 }
+
 
 NB_TaskStatus nb_cfun_get(const char* param)
 {
@@ -164,7 +166,7 @@ NB_TaskStatus nb_cfun_set(const char* param)
 	NBTask[_AT_CFUN].ATSendStr  = buff;
 	NBTask[_AT_CFUN].len_string = strlen(NBTask[_AT_CFUN].ATSendStr);
 	user_main_debug("NBTask[_AT_CFUN].ATSendStr:%s",NBTask[_AT_CFUN].ATSendStr);
-
+	
 	return nb_at_send(&NBTask[_AT_CFUN]);
 }
 
@@ -229,7 +231,7 @@ NB_TaskStatus nb_nconfig_run(const char* param)
 }
 
 /**
-	* @brief  AT_NBAND : Get/Set frequency band
+	* @brief  AT_NBAND : Run/Set/Get frequency band
   * @param  Instruction parameter
   * @retval NB_TaskStatus
   */
@@ -237,7 +239,7 @@ NB_TaskStatus nb_nband_run(const char* param)
 {
 	NBTask[_AT_NBAND].try_num = 3;
 	NBTask[_AT_NBAND].set(NULL);
-
+	
 	while(NBTask[_AT_NBAND].try_num--)
 	{
 		if(nb_at_send(&NBTask[_AT_NBAND])== NB_CMD_SUCC)
@@ -264,8 +266,8 @@ NB_TaskStatus nb_nband_set(const char* param)
 	
 	NBTask[_AT_NBAND].ATSendStr  = buff;
 	NBTask[_AT_NBAND].len_string = strlen(NBTask[_AT_NBAND].ATSendStr);
-	user_main_debug("NBTask[_AT_NBAND].ATSendStr:%s",NBTask[_AT_NBAND].ATSendStr);
 	
+	user_main_debug("NBTask[_AT_NBAND].ATSendStr:%s",NBTask[_AT_NBAND].ATSendStr);
 	return NBTask[_AT_NBAND].nb_cmd_status;
 }
 
@@ -489,6 +491,7 @@ NB_TaskStatus nb_cpsms_set(const char* param)
 	
 	return NBTask[_AT_CPSMS].nb_cmd_status;
 }
+
 
 /**
 	* @brief  AT+CSQ : Get signal strength
@@ -724,7 +727,7 @@ case _AT_CGMM:{
 					user_main_printf("Request for manufacturer model failed.");			
 				}
 			}
-			break;		
+			break;
 case _AT_IMEI:{
 				if(NBTask[_AT_IMEI].get(NULL) == NB_CMD_SUCC)
 				{
@@ -883,15 +886,9 @@ case _AT_QDNSCFG:{
 			}
 			break;
 case _AT_QDNS:{
-				if((is_ipv4_addr((char*)user.add) == 1) || (is_ipv6_addr((char*)user.add) == 1))
+				if(is_ipv4_addr((char*)user.add) == 0)
 				{
-					dns_id_flags=0;
-					*task = _AT_UPLOAD_START;
-					user_main_printf("No DNS resolution required");
-				}
-				else  
-				{			
-										dns_id_flags=1;
+					dns_id_flags=1;
 					NB_TaskStatus nbtask_state = NBTask[_AT_QDNS].run(NULL);
 					if(nbtask_state == NB_CMD_SUCC)
 					{
@@ -900,6 +897,12 @@ case _AT_QDNS:{
 						nb.dns_flag = running;
 						nb.uplink_flag = no_status;
 					}
+				}
+				else  
+				{
+					dns_id_flags=0;
+					*task = _AT_UPLOAD_START;
+					user_main_printf("No DNS resolution required");
 				}
 			}
 			break;
@@ -924,13 +927,13 @@ case _AT_UPLOAD_START:{
 						*task=_AT_COAP_OPEN_CONFIG_95GV;
 						}
 					}
-			else if(sys.protocol == UDP_PRO)	{*task=_AT_UDP_SEND;}
-			else if(sys.protocol == MQTT_PRO)	{*task=_AT_MQTT_Config;}
+				else if(sys.protocol == UDP_PRO)	{*task=_AT_UDP_SEND;}
+				else if(sys.protocol == MQTT_PRO)	{*task=_AT_MQTT_Config;}
 				else if(sys.protocol == TCP_PRO)	{*task=_AT_TCP_OPEN;tcp_flags=1;}
-			if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
-			user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
-			txPayLoadDeal(&sensor);
-			memset((char*)nb.usart.data,0,sizeof(nb.usart.data));
+				if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
+				user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
+				txPayLoadDeal(&sensor);
+				memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
 			}
 			break;
 /***************************************************COAP******************************************************************************/
@@ -1003,7 +1006,7 @@ case _AT_COAP_SEND:
 				*task = _AT_COAP_CLOSE;
 				user_main_printf("Failed to upload data");
 			}
-			break;		
+			break;
 case _AT_COAP_READ:
 			HAL_Delay(sys.rxdl);
 			NBTask[_AT_COAP_READ].run(NULL);

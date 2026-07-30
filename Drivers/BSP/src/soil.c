@@ -1,139 +1,137 @@
- /******************************************************************************
-  * @file    soil.c
-  * @author  MCD Application Team
-  * @version V1.1.0
-  * @date    10-April-2020
-  * @brief   manages the sensors on the application
-  ******************************************************************************
-  * @attention
-  *
-  * <h2><center>&copy; Copyright (c) 2017 STMicroelectronics International N.V. 
-  * All rights reserved.</center></h2>
-  *
-  * Redistribution and use in source and binary forms, with or without 
-  * modification, are permitted, provided that the following conditions are met:
-  *
-  * 1. Redistribution of source code must retain the above copyright notice, 
-  *    this list of conditions and the following disclaimer.
-  * 2. Redistributions in binary form must reproduce the above copyright notice,
-  *    this list of conditions and the following disclaimer in the documentation
-  *    and/or other materials provided with the distribution.
-  * 3. Neither the name of STMicroelectronics nor the names of other 
-  *    contributors to this software may be used to endorse or promote products 
-  *    derived from this software without specific written permission.
-  * 4. This software, including modifications and/or derivative works of this 
-  *    software, must execute solely and exclusively on microcontroller or
-  *    microprocessor devices manufactured by or for STMicroelectronics.
-  * 5. Redistribution and use of this software other than as permitted under 
-  *    this license is void and will automatically terminate your rights under 
-  *    this license. 
-  *
-  * THIS SOFTWARE IS PROVIDED BY STMICROELECTRONICS AND CONTRIBUTORS "AS IS" 
-  * AND ANY EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING, BUT NOT 
-  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A 
-  * PARTICULAR PURPOSE AND NON-INFRINGEMENT OF THIRD PARTY INTELLECTUAL PROPERTY
-  * RIGHTS ARE DISCLAIMED TO THE FULLEST EXTENT PERMITTED BY LAW. IN NO EVENT 
-  * SHALL STMICROELECTRONICS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-  * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-  * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, 
-  * OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF 
-  * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING 
-  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-  *
-  ******************************************************************************
-  */
-  
-  /* Includes ------------------------------------------------------------------*/
-
 #include "soil.h"
 
-static uint8_t receive_data[20] = {0};
+extern uint8_t rxbuf_u1;
+extern uint8_t rxDATA_u1[100];
+extern uint8_t rxlen_u1 ;
 static uint8_t send_buff[10] = {0xFE,0x03 ,0x00 ,0x00,0x00 ,0x03 ,0x11 ,0xC4};
+static uint8_t send_buff2[10] = {0xFE,0x03 ,0x00 ,0x06,0x00 ,0x01 ,0x70 ,0x04};
+static uint8_t recieve_buff[15] = {0};
+extern float hum_value;
+extern float tem_value;
+extern uint16_t soil_tem_store,hum_store,etc_store,etc_con_store;
 
 void SOIL_Rest(void)
 {
-	memset(receive_data,0,sizeof(receive_data));
+	rxlen_u1 = 0 ;
+	memset(rxDATA_u1,0,sizeof(rxDATA_u1));
+	memset(recieve_buff,0,sizeof(recieve_buff));
 }
 
-void SOIL_Init(void)
+void SOIL_Init(void (*uart_init)(void),void (*uart_485_enable)(void))
 {
-//	MX_USART1_UART_Init();
-//	HAL_UART_MspInit(&huart1);
+	SOIL_Rest();
+	uart_init();
+	if(uart_485_enable!=NULL)
+		uart_485_enable();
+}
+
+void SOIL_DeInit(void(*uart_disable)(void),void(*uart_485_disable)(void))
+{
+	uart_disable();
+	if(uart_485_disable!=NULL)
+		uart_485_disable();
+}
+
+uint8_t SOIL_Connection_Test(UART_HandleTypeDef *UartHandle,void (*GPIO_OUT_Set)(uint8_t state))
+{
+	SOIL_Rest();
+	uint8_t state=0;
+	HAL_UART_Receive_IT(&huart1,(uint8_t*)&rxbuf_u1,RXSIZE);
+	HAL_Delay(100);
+	GPIO_OUT_Set(1);//enable txs0102
+	HAL_Delay(100);
+	HAL_UART_Transmit(UartHandle,send_buff,8,10);
+	HAL_Delay(1000);
+	GPIO_OUT_Set(0);//disable txs0102
 	
-	GPIO_InitTypeDef GPIO_InitStruct = {0};	
-	__HAL_RCC_GPIOA_CLK_ENABLE();
-	GPIO_InitStruct.Pin = GPIO_PIN_9|GPIO_PIN_10;
-	GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-	GPIO_InitStruct.Pull = GPIO_PULLUP;
-	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-	GPIO_InitStruct.Alternate = GPIO_AF4_USART1;
-	HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+	if(rxDATA_u1[0] !=0x00 || rxDATA_u1[1] !=0x00 || rxDATA_u1[2] !=0x00 || rxDATA_u1[3] !=0x00)
+		state = 1;
+//	SOIL_Data_Read((char*)rxDATA_u1);
+	
+	return state;
 }
 
-void SOIL_DeInit(void)
+void SOIL_getData(UART_HandleTypeDef *UartHandle,void (*GPIO_OUT_Set)(uint8_t state))
 {
-	GPIO_InitTypeDef GPIO_InitStruct = {0};
-	__HAL_RCC_GPIOA_CLK_ENABLE();
-  GPIO_InitStruct.Pin = GPIO_PIN_9 | GPIO_PIN_10;
-  GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-}
-
-void SOIL_getData(void)
-{
-	uint8_t error_num =0;
-	HAL_UART_Transmit(&huart1,send_buff,8,0xff);
-	while(receive_data[0]!=0xFE)
+	SOIL_Rest();
+	GPIO_OUT_Set(1);//enable txs0102
+	HAL_Delay(100);
+	HAL_UART_Transmit(UartHandle,send_buff,8,10);
+	HAL_Delay(1000);
+//	SOIL_Data_Read((char*)rxDATA_u1);
+	SOIL_Crc_Check();
+	GPIO_OUT_Set(0);//disable txs0102	
+	hum_value=(rxDATA_u1[3]<<8 | rxDATA_u1[4])/100.0;
+	tem_value=(rxDATA_u1[5]<<8 | rxDATA_u1[6])/100.0;
+		if(sys.tr_flag==1)
 	{
-		HAL_UART_Receive(&huart1,receive_data,1,0xff);
-		if((error_num++)>2)
-			return;
+	hum_store=(rxDATA_u1[3]<<8)|rxDATA_u1[4];
+	soil_tem_store=(rxDATA_u1[5]<<8)|rxDATA_u1[6];
+	etc_store=(rxDATA_u1[7]<<8)|rxDATA_u1[8];
 	}
-	
-	HAL_UART_Receive(&huart1,&receive_data[1],10,0xff);
 }
-	
-float SOIL_Data_processing(uint8_t opt)
-{
-	if(SOIL_Crc_Check() != HAL_OK)	return 0.0;
 
-	if(opt == 0)
+void SOIL_getData2(UART_HandleTypeDef *UartHandle,void (*GPIO_OUT_Set)(uint8_t state))
+{
+	SOIL_Rest();
+	GPIO_OUT_Set(1);//enable txs0102
+	HAL_Delay(100);
+	HAL_UART_Transmit(UartHandle,send_buff2,8,10);
+	HAL_Delay(1000);
+//	SOIL_Data_Read((char*)rxDATA_u1);
+	SOIL_Crc_Check();
+	GPIO_OUT_Set(0);//disable txs0102	
+		if(sys.tr_flag==1)
 	{
-		printf("hum_soil:%.2f\r\n",((int)(receive_data[3]<<8 | receive_data[4]))/100.00);
-		return ((int)(receive_data[3]<<8 | receive_data[4]))/100.00;
+	etc_con_store=(rxDATA_u1[3]<<8)|rxDATA_u1[4];
+	}
+}
+
+uint16_t SOIL_Data_processing(uint8_t opt)
+{
+	if(opt == 0)
+	{		
+		user_main_printf("water_soil:%.2f",(rxDATA_u1[3]<<8 | rxDATA_u1[4])/100.0);		
+		return ((uint16_t)(rxDATA_u1[3]<<8 | rxDATA_u1[4]));
 	}
 	else if(opt == 1) 
 	{
-		printf("temp_soil:%.2f\r\n",((int)(receive_data[5]<<8 | receive_data[6]))/100.00);
-		return ((int)(receive_data[5]<<8 | receive_data[6]))/100.00;
+		user_main_printf("temp_soil:%.2f",(rxDATA_u1[5]<<8 | rxDATA_u1[6])/100.0);
+		return ((uint16_t)(rxDATA_u1[5]<<8 | rxDATA_u1[6]));
 	}
 	else if(opt == 2)
 	{
-		printf("ecl_soil:%d\r\n",((int)(receive_data[7]<<8 | receive_data[8])));
-		return ((int)(receive_data[7]<<8 | receive_data[8]));
+		user_main_printf("conduct_soil:%d",(rxDATA_u1[7]<<8 | rxDATA_u1[8]));
+		return ((uint16_t)(rxDATA_u1[7]<<8 | rxDATA_u1[8]));
 	}
-	return 0.0;
+	else if(opt == 3)
+	{
+		user_main_printf("soil_dielectric_constant:%.1f",(rxDATA_u1[3]<<8 | rxDATA_u1[4])/10.0);
+		return ((uint16_t)(rxDATA_u1[3]<<8 | rxDATA_u1[4]));
+	}
+	return 0;
 }
 
-void SOIL_Data_Read(void)
+void SOIL_Data_Read(char* data)
 {	
-	user_main_printf("HEX:%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\r\n",
-            receive_data[0], receive_data[1], receive_data[2], receive_data[3], receive_data[4], receive_data[5], 
-	receive_data[6], receive_data[7], receive_data[8], receive_data[9], receive_data[10]);
+	printf("HEX:%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\r\n",
+									data[0], data[1], data[2], data[3], data[4], data[5], 
+									data[6], data[7], data[8], data[9], data[10]);
 }
 
 uint8_t SOIL_Crc_Check(void)
 {	
-	uint16_t crc = GetCRC16(receive_data,9);
-	if((crc &0xFFFF) == ((receive_data[9]<<8) |receive_data[10]))
+	uint16_t crc = GetCRC16((uint8_t*)rxDATA_u1,9);
+	if(crc  == ((rxDATA_u1[9]<<8) |rxDATA_u1[10]) )
 		return HAL_OK;
 	else
+	{
+		memset(rxDATA_u1,0,11);
 		return !HAL_OK;
+	}
 }
 
-static uint16_t GetCRC16(uint8_t *ptr,  uint8_t len)
+uint16_t GetCRC16(uint8_t *ptr,  uint8_t len)
 {
     uint16_t index;
     uint8_t crch = 0xFF;  //高CRC字节
@@ -196,9 +194,9 @@ static uint16_t GetCRC16(uint8_t *ptr,  uint8_t len)
     } ;
     while (len--)  //计算指定长度的CRC
     {
-        index = crch ^ *ptr++;
-        crch = crcl ^ TabH[ index];
-        crcl = TabL[ index];
-    }  
+			index = crch ^ *ptr++;
+			crch = crcl ^ TabH[ index];
+			crcl = TabL[ index];
+    }
     return ((crch<<8) | crcl);  
-} 
+}

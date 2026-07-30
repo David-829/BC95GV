@@ -32,7 +32,7 @@ typedef enum
  * @retval None
  */
 
-#define NB_RX_SIZE  512  										    /* NB Serial port receive buffer size  */
+#define NB_RX_SIZE  512 										    /* NB Serial port receive buffer size  */
 
 #define NEWLINE   	"\n"  										  /* Line break */
 
@@ -166,8 +166,6 @@ typedef struct
 	uint8_t  	uplink_flag;								 //Send flag 
 	uint8_t   dns_flag;										 //DNS flag 
 	uint8_t  	recieve_flag;				 				 //Serial reception completion flag
-	uint8_t		recieve_ack_flag;
-	uint8_t   resend_count;
 	uint8_t		imsi[20];						 				 //IMSI number
 	uint8_t		imei[20];						 				 //IMEI number
 	USART			usart;
@@ -227,7 +225,6 @@ NB_TaskStatus nb_cfunoff_run(const char* param);
 NB_TaskStatus nb_cfunoff_set(const char* param);
 NB_TaskStatus nb_cfunoff_get(const char* param);
 NB_TaskStatus nb_nconfig_run(const char* param);
-
 NB_TaskStatus nb_nband_run(const char* param);
 NB_TaskStatus nb_nband_set(const char* param);
 NB_TaskStatus nb_nband_get(const char* param);
@@ -502,7 +499,7 @@ static struct NBTASK NBTask[] =
 		.set						= nb_null_run,
 		.get						= nb_cgmm_get,
 		.nb_cmd_status  = NB_IDIE,
-  },
+  },	
 /**************** CCLK	****************/
 	{		
     .ATSendStr 			= AT CCLK "?" NEWLINE,
@@ -927,7 +924,7 @@ static struct NBTASK NBTask[] =
 		.ATRecStrError  = "ERROR",
 		.cmd_num        = _AT_MQTT_SEND,
 		.len_string 		= 0,
-		.time_out 			= 2000,
+		.time_out 			= 1000,
     .run 						= nb_MQTT_send_run,
 		.set						= nb_MQTT_send_set,
 		.get						= nb_null_run,
