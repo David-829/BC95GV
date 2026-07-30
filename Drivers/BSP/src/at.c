@@ -107,7 +107,7 @@ ATEerror_t at_mod_set(const char *param)
 	}
 	else if(mod == model3)
 	{
-		printf("\r\n3xADC + I2C mode\r\n");
+		printf("\r\n3 ADC ratiometric + I2C\r\n");
 	}
 	else if(mod == model4)
 	{

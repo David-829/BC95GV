@@ -9,7 +9,7 @@ extern uint8_t rxbuf_u1;
 SYSTEM sys    = {.pwd=sys_pwd};
 SENSOR sensor ={.data=sensor_data};
 USER user={0};
-
+uint8_t debugss_qsw=0;
 static uint8_t mod5_init_flag = 0;
 
 static uint8_t 		link_num = 0;
@@ -377,6 +377,7 @@ void txPayLoadDeal(SENSOR* Sensor,LinkedList L)
 
 void txPayLoadDeal2(SENSOR* Sensor)
 {	
+  uint8_t debugss_qsw=0;
 	memset(Sensor->data,0,sizeof((char*)Sensor->data));
 	memset(sensor_raw_data,0,sizeof(sensor_raw_data));
 
@@ -460,6 +461,7 @@ void txPayLoadDeal2(SENSOR* Sensor)
 	user_main_printf("count is %d ",sensor.exit_count);
 	}
 	HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+	debugss_qsw=0;
 }
 
 

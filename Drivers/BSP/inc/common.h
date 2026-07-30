@@ -41,7 +41,7 @@
  * @retval None
  */
 
-#define AT_VERSION_STRING 	"v1.4.1"
+#define AT_VERSION_STRING 	"v1.4.2"
 #define stack 							"D-BC95-003"
 
 #define COAP_PRO  0x01
