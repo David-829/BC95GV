@@ -1,9 +1,10 @@
 #include "nb_mqtt.h"
+#include "time.h"
+#include <time.h>
 
 static char buff[200]={0};
 static char downlink_data[50]={0};
-extern uint8_t dns_id_flags;
-extern uint8_t 	bc35tobc95_flags;
+uint8_t at_downlink_flag=0;
 /**
 	* @brief  Set MQTT configuration parameters
   * @param  Instruction parameter
@@ -125,7 +126,7 @@ NB_TaskStatus nb_MQTT_sub_set(const char* param)
 	memset(buff,0,sizeof(buff));
 	strcat(buff,AT QMTSUB"=0,1,\"");
 	strcat(buff,(char*)user.subtopic);
-	strcat(buff,(char*)"\",2\n");
+	strcat(buff,(char*)"\",1\n");
 	
 	NBTask[_AT_MQTT_SUB].ATSendStr  = buff;
 	NBTask[_AT_MQTT_SUB].len_string = strlen(NBTask[_AT_MQTT_SUB].ATSendStr);
@@ -156,7 +157,7 @@ NB_TaskStatus nb_MQTT_pub_run(const char* param)
 NB_TaskStatus nb_MQTT_pub_set(const char* param)
 {
 	memset(buff,0,sizeof(buff));
-	strcat(buff,AT QMTPUB"=0,1,2,0,\"");
+	strcat(buff,AT QMTPUB"=0,1,1,0,\"");
 	strcat(buff,(char*)user.pubtopic);
 	strcat(buff,(char*)"\"\n");
 	
@@ -206,13 +207,16 @@ NB_TaskStatus nb_MQTT_data_read_run(const char* param)
 
 NB_TaskStatus nb_MQTT_data_read_set(const char* param)
 {
-	memset(downlink_data,0,20);		
+	memset(downlink_data,0,50);		
 	char* pos_start  = strrchr((char*)nb.usart.data,'"');	user_main_debug("pos_start:%p",&pos_start);
 	char* pos_end    = strchr(pos_start,'\n');			user_main_debug("pos_end:%p",&pos_end);		
-	if(bc35tobc95_flags==0)
-	memcpy(downlink_data,&nb.usart.data[pos_start-((char*)nb.usart.data)+2],(pos_end-pos_start)-1);	
-	else if(bc35tobc95_flags==1)
 	memcpy(downlink_data,&nb.usart.data[pos_start-((char*)nb.usart.data)+4],(pos_end-pos_start)-1);	
+	if(downlink_data[1]=='{')
+	{
+		char* pos_end    = strchr(downlink_data,'}');			user_main_debug("pos_end:%p",&pos_end);		
+	  memcpy(downlink_data,&nb.usart.data[downlink_data-((char*)nb.usart.data)+1],(pos_end-downlink_data)+1);	
+	  at_downlink_flag=1;
+	}
 	user_main_printf("Received downlink data:%s",downlink_data);
 	rxPayLoadDeal(downlink_data);
 	
@@ -266,7 +270,16 @@ NB_TaskStatus nb_MQTT_uri_run(const char* param)
 	{
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_SUB_SUCC;	
 	}
+	else if(strstr((char*)nb.usart.data,QMTSUB": 0,1,0,0") != NULL)
+	{
+		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_SUB_SUCC;	
+	}
 	else if(strstr((char*)nb.usart.data,QMTPUB": 0,1,0") != NULL)
+	{
+	  user_main_printf("Received ACK");		
+		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_PUB_SUCC;
+	}
+	else if(strstr((char*)nb.usart.data,QMTPUB": 0,0,0") != NULL)
 	{
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_PUB_SUCC;
 	}
@@ -286,13 +299,6 @@ NB_TaskStatus nb_MQTT_uri_run(const char* param)
 	if(strstr((char*)nb.usart.data,QMTSTAT) != NULL)
 	{
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_ERROR;
-		if(dns_id_flags==1)
-		{
-		 if((strstr((char*)nb.usart.data,QMTCONN": 0,2") != NULL)&&(strstr((char*)nb.usart.data,QMTSTAT": 0,3") != NULL))
-	    {
-	      NBTask[_AT_MQTT_URI].nb_cmd_status = NB_STA_SUCC;	
-	    }
-	  }
 	}
 	return NBTask[_AT_MQTT_URI].nb_cmd_status;
 }

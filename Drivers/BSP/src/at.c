@@ -2,16 +2,26 @@
 
 static uint8_t  keep = 0;
 static uint32_t general_parameters[32]={0};
+uint32_t imsi_parameters[5]={0};
 static uint32_t servaddr_parameters[32]={0};
-static uint32_t coap_parameters[32]={0};
-static uint32_t mqtt_parameters_basic[32]={0};
-static uint32_t mqtt_parameters_topic[32]={0};
-static uint32_t mqtt_parameters_pwd[32]={0};
 static uint32_t mqtt_parameters_client[32]={0};
-
+static uint32_t mqtt_parameters_uname[32]={0};
+static uint32_t mqtt_parameters_pwd[50]={0};
+static uint32_t mqtt_parameters_pubtopic[32]={0};
+static uint32_t mqtt_parameters_subtopic[32]={0};
+static uint32_t coap_parameters[32]={0};
+uint16_t CH4_alarm_value;
 uint8_t getsensorvalue_flag=0;
-uint8_t controlMCU_flag=0;
-uint32_t csq_time=0;
+uint8_t imsi_reset_flag=0;
+extern TimerEvent_t TxTimer;
+extern TimerEvent_t STxTimer;
+extern TimerEvent_t CheckBLETimesTimer;
+extern TimerEvent_t greenTimer;
+extern TimerEvent_t greenflash_timer;
+extern bool sleep_status;
+bool at_sleep_status=false;
+extern __IO bool ble_sleep_flags;
+extern __IO bool ble_sleep_command;
 
 ATEerror_t ATInsPro(char* atdata)
 {
@@ -83,59 +93,36 @@ ATEerror_t at_reset_run(const char *param)
   return AT_OK;
 }
 
-/************** 			AT+MODEL			 **************/
+/************** 			AT+VER			 **************/
 ATEerror_t at_model_get(const char *param)
 {
 	if(keep)
-		printf("AT+MODEL=");
-	printf("NBSN95,%s\r\n",AT_VERSION_STRING);
+		printf("AT+VER=");
+	printf("%s\r\n",AT_VERSION_STRING);
 	return AT_OK;
 }
 
-/************** 			AT+CFGMOD			 **************/
-ATEerror_t at_mod_set(const char *param)
+/************** 			AT+SLEEP			 **************/
+ATEerror_t at_sleep_run(const char *param)
 {
-	char* pos = strchr(param,'=');
-	uint8_t mod = param[(pos-param)+1];
-
-	if(mod == model1)
-	{
-		printf("\r\nDefault mode\r\n");
-	}
-	else if(mod == model2)
-	{
-		printf("\r\nDistance mode\r\n");
-	}
-	else if(mod == model3)
-	{
-		printf("\r\n3xADC + I2C mode\r\n");
-	}
-	else if(mod == model4)
-	{
-		printf("\r\n3xDS18B20 mode\r\n");
-	}
-	else if(mod == model5)
-	{
-		printf("\r\nWeiget mode\r\n");
-	}
-	else if(mod == model6)
-	{
-		printf("\r\nCounting mode\r\n");
-	}	
-	else
-	{
-		return AT_PARAM_ERROR;
-	}
-	sys.mod = mod;
-  return AT_OK;
-}
-
-ATEerror_t at_mod_get(const char *param)
-{
-	if(keep)
-		printf("AT+CFGMOD=");
-	printf("%c\r\n",sys.mod);
-	
+	TimerStop(&TxTimer);
+	TimerStop(&STxTimer);
+	TimerStop(&CheckBLETimesTimer);
+	TimerStop(&greenTimer);
+	TimerStop(&greenflash_timer);
+  sleep_status=1;
+	at_sleep_status=true;
+	ble_sleep_command=0;
+	ble_sleep_flags=1;	
+	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_RED_STATUS,GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_BLUE_STATUS,GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_RESET);
+	led_off_bat();
+  HAL_Delay(50);	 			
+  printf("AT+PWRM2\r\n");
+	HAL_Delay(100);	 
+	printf("SLEEP\r\n");	
   return AT_OK;
 }
 
@@ -143,7 +130,7 @@ ATEerror_t at_mod_get(const char *param)
 ATEerror_t at_pword_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >8)
+	if(strlen(param) - (pos-param)-1 >9)
 	{		
 		return AT_PARAM_ERROR;
 	}
@@ -157,7 +144,7 @@ ATEerror_t at_pword_set(const char *param)
 		sys.pwd_flag=1;
 	}
 	
-	memset(sys.pwd,0,8);
+	memset(sys.pwd,0,9);
 	memcpy(sys.pwd,&pos[1],strlen(param) - (pos-param)-1);
 	
   return AT_OK;
@@ -172,11 +159,11 @@ ATEerror_t at_pword_get(const char *param)
 	return AT_OK;
 }
 
-/************** 			AT+DEUI		 **************/
+/************** 			AT+IMEI		 **************/
 ATEerror_t at_deui_get(const char *param)
 {
 	if(keep)
-		printf(AT DEUI"=");
+		printf(AT IMEI"=");
 	printf("%s\r\n",user.deui);
   return AT_OK;
 }
@@ -195,15 +182,24 @@ ATEerror_t at_deui_set(const char *param)
   return AT_OK;
 }
 
+
+/************** 			AT+IMSI		 **************/
+ATEerror_t at_imsi_get(const char *param)
+{
+	if(keep)
+		printf(AT IMSI"=");
+	printf("%s\r\n",user.imsi2);
+  return AT_OK;
+}
+
 /************** 			AT+FDR		 **************/
 ATEerror_t at_fdr_run(const char *param)
 {
-	upLink_flash_clear(sys.list);
 	HAL_FLASHEx_DATAEEPROM_Unlock();
 	HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,EEPROM_USER_START_FDR_FLAG,0x01);//store fdr_flag
 	HAL_FLASHEx_DATAEEPROM_Lock();
 	FLASH_erase(FLASH_USER_START_ADDR_CONFIG,(FLASH_USER_END_ADDR - FLASH_USER_START_ADDR_CONFIG) / FLASH_PAGE_SIZE);
-	NVIC_SystemReset();	
+	NVIC_SystemReset();
   return AT_OK;
 }
 
@@ -220,16 +216,13 @@ ATEerror_t at_cfg_run(const char *param)
   return AT_OK;
 }
 
-/************** 			AT+SERVADDR		 **************/
+/************** 			AT+SERIP		 **************/
 ATEerror_t at_servaddr_get(const char *param)
 {
 	if(keep)
-		printf("AT+SERVADDR=");
+		printf("AT+SERIP=");
 	printf("%s\r\n",user.add);
-	if(strlen((char*)user.add_ip)!=0 && strstr((char*)user.add_ip,"NULL") == NULL)
-		printf("(%s)",user.add_ip);
 	
-	printf("\r\n");
   return AT_OK;
 }
 
@@ -251,36 +244,34 @@ ATEerror_t at_servaddr_set(const char *param)
 	
   return AT_OK;
 }
-
-/************** 			AT+URI		 **************/
-ATEerror_t at_uri_get(const char *param)
+/************** 			AT+DEVID		 **************/
+ATEerror_t at_devid_get(const char *param)
 {
 	if(keep)
-		printf("AT+URI=");
-	printf("%s\r\n",user.uri);
-	
+		printf(AT DEVID"=");
+
+	printf("%s\r\n",user.deviceid);
   return AT_OK;
 }
 
-ATEerror_t at_uri_set(const char *param)
+ATEerror_t at_devid_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >40)
+	if(strlen(param) - (pos-param)-1 >16)
 	{
 		return AT_PARAM_ERROR;
 	}
 	
-	memset(user.uri,0,sizeof(user.uri));
-	memcpy(user.uri,(param+(pos-param)+1),strlen((param+(pos-param)+1)));	
+	memset(user.deviceid,0,sizeof(user.deviceid));
+	memcpy(user.deviceid,(param+(pos-param)+1),strlen((param+(pos-param)+1)));
 	
   return AT_OK;
 }
-
-/************** 			AT+CLIENT		 **************/
+/************** 			AT+DEVNAME		 **************/
 ATEerror_t at_client_get(const char *param)
 {
 	if(keep)
-		printf(AT CLIENT"=");
+		printf(AT DEVNAME"=");
 
 	printf("%s\r\n",user.client);
   return AT_OK;
@@ -289,21 +280,23 @@ ATEerror_t at_client_get(const char *param)
 ATEerror_t at_client_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >40)
+	if(strlen(param) - (pos-param)-1 >128)
 	{
 		return AT_PARAM_ERROR;
 	}
 	
 	memset(user.client,0,sizeof(user.client));
 	memcpy(user.client,(param+(pos-param)+1),strlen((param+(pos-param)+1)));
+	sprintf((char*)user.pubtopic, "$sys/%s/%s/dp/post/json",user.uname,user.client );
+	sprintf((char*)user.subtopic, "$sys/%s/%s/cmd/#",user.uname,user.client);
 	
   return AT_OK;
 }
-/************** 			AT+UNAME		 **************/
+/************** 			AT+PROID		 **************/
 ATEerror_t at_uname_get(const char *param)
 {
 	if(keep)
-		printf(AT UNAME"=");
+		printf(AT PROID"=");
 
 	printf("%s\r\n",user.uname);
 	
@@ -313,21 +306,23 @@ ATEerror_t at_uname_get(const char *param)
 ATEerror_t at_uname_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >52)
+	if(strlen(param) - (pos-param)-1 >128)
 	{
 		return AT_PARAM_ERROR;
 	}
 	
 	memset(user.uname,0,sizeof(user.uname));
 	memcpy(user.uname,(param+(pos-param)+1),strlen((param+(pos-param)+1)));
+	sprintf((char*)user.pubtopic, "$sys/%s/%s/dp/post/json",user.uname,user.client );
+	sprintf((char*)user.subtopic, "$sys/%s/%s/cmd/#",user.uname,user.client);
 	
   return AT_OK;
 }
-/************** 			AT+PWD		 **************/
+/************** 			AT+AUTHINFO		 **************/
 ATEerror_t at_pwd_get(const char *param)
 {
 	if(keep)
-		printf("AT+PWD=");
+		printf("AT+AUTHINFO=");
 
 	printf("%s\r\n",user.pwd);
   return AT_OK;
@@ -336,7 +331,7 @@ ATEerror_t at_pwd_get(const char *param)
 ATEerror_t at_pwd_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >128)
+	if(strlen(param) - (pos-param)-1 >200)
 	{
 		return AT_PARAM_ERROR;
 	}
@@ -358,7 +353,7 @@ ATEerror_t at_pubtopic_get(const char *param)
 ATEerror_t at_pubtopic_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >64)
+	if(strlen(param) - (pos-param)-1 >128)
 	{
 		return AT_PARAM_ERROR;
 	}
@@ -380,7 +375,7 @@ ATEerror_t at_subtopic_get(const char *param)
 ATEerror_t at_subtopic_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >64)
+	if(strlen(param) - (pos-param)-1 >128)
 	{
 		return AT_PARAM_ERROR;
 	}
@@ -401,15 +396,75 @@ ATEerror_t at_tdc_get(const char *param)
 ATEerror_t at_tdc_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	uint32_t tdc = atoi((param+(pos-param)+1));
-	if(tdc > 0xFFFFFF || tdc<60)
+	int32_t tdc = atoi((param+(pos-param)+1));
+	if(tdc-(sys.power_time/1000)-60<60)
 	{
+		printf("(AT+TDC/AT+STDC)每(AT+RELAY)每60s≡60s\n\r");
 		return AT_PARAM_ERROR;
 	}
 	sys.tdc = tdc;
   return AT_OK;
 }
 
+/************** 			AT+STDC		 **************/
+ATEerror_t at_stdc_get(const char *param)
+{
+	if(keep)
+		printf("AT+STDC=");
+	printf("%d\r\n",sys.stdc);
+  return AT_OK;
+}
+
+ATEerror_t at_stdc_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	int32_t stdc = atoi((param+(pos-param)+1));
+	if(stdc-(sys.power_time/1000)-60<60)
+	{
+		printf("(AT+TDC/AT+STDC)每(AT+RELAY)每60s≡60s\n\r");
+		return AT_PARAM_ERROR;
+	}
+	sys.stdc = stdc;
+  return AT_OK;
+}
+
+/************** 			AT+TCUSTOMIZE		 **************/
+ATEerror_t at_tcus_get(const char *param)
+{
+	if(keep)
+		printf("AT+TCUSTOMIZE=");
+	printf("%d,%d\r\n",sys.tdc,sys.stdc);
+  return AT_OK;
+}
+
+ATEerror_t at_tcus_set(const char *param)
+{
+ int32_t tdc_temp,stdc_temp;
+ char str[10]={0};
+ char* pos = strchr(param,'=');
+ 
+ if(strchr(param,',')==NULL)
+ {
+ return AT_PARAM_ERROR; 
+ }
+ 
+ stdc_temp =  atoi(param+(strchr(pos,',')-param)+1);
+ 
+ memcpy(str,param+(strchr(pos,'=')-param+1),strchr(pos,',')-pos);
+ tdc_temp = atoi(str);
+
+ if((tdc_temp-(sys.power_time/1000)-60<60)||(stdc_temp-(sys.power_time/1000)-60<60))
+ {
+	printf("(AT+TDC/AT+STDC)每(AT+RELAY)每60s≡60s\n\r");
+  return AT_PARAM_ERROR;   
+ }
+else
+{	
+  sys.tdc=tdc_temp;
+  sys.stdc=stdc_temp;
+}
+  return AT_OK;
+}
 /************** 			AT+INMOD		 **************/
 ATEerror_t at_inmod_get(const char *param)
 {
@@ -432,11 +487,11 @@ ATEerror_t at_inmod_set(const char *param)
   return AT_OK;
 }
 
-/************** 			AT+5VT		 **************/
+/************** 			AT+RELAY		 **************/
 ATEerror_t at_5vt_get(const char *param)
 {
 	if(keep)
-		printf("AT+5VT=");
+		printf("AT+RELAY=");
 	printf("%d\r\n",sys.power_time);
   return AT_OK;
 }
@@ -452,31 +507,6 @@ ATEerror_t at_5vt_set(const char *param)
 	sys.power_time = power_time;
   return AT_OK;
 }
-
-/************** 			AT+PRO		 **************/
-ATEerror_t at_pro_get(const char *param)
-{
-	if(keep)
-		printf(AT PRO"=");
-	printf("%d\r\n",sys.protocol);
-  return AT_OK;
-}
-
-ATEerror_t at_pro_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	uint8_t protocol = param[(pos-param)+1];
-	protocol = protocol - 0x30;
-	if(protocol != COAP_PRO && protocol != UDP_PRO && protocol != MQTT_PRO && protocol != TCP_PRO)
-	{
-		return AT_PARAM_ERROR;
-	}
-	
-	sys.protocol = protocol;
-	
-  return AT_OK;
-}
-
 /************** 			AT+CFM		 **************/
 ATEerror_t at_cfm_get(const char *param)
 {
@@ -496,28 +526,6 @@ ATEerror_t at_cfm_set(const char *param)
 	}
 	
 	sys.cfm = cfm;
-	
-  return AT_OK;
-}
-/************** 			AT+CUM		 **************/
-ATEerror_t at_cum_get(const char *param)
-{
-	if(keep)
-		printf(AT CUM"=");
-	printf("%c\r\n",sys.cum_flag);
-  return AT_OK;
-}
-
-ATEerror_t at_cum_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	uint8_t cum = param[(pos-param)+1];
-	if(cum != '0' && cum != '1')
-	{
-		return AT_PARAM_ERROR;
-	}
-	
-	sys.cum_flag = cum;
 	
   return AT_OK;
 }
@@ -541,113 +549,28 @@ ATEerror_t at_rxdl_get(const char *param)
   return AT_OK;
 }
 
-/************** 			AT+WEIGHT		**************/
-ATEerror_t at_weight_reset(const char *param)
-{
-	HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
-	WEIGHT_SCK_Init();
-	WEIGHT_DOUT_Init();
-	Get_Maopi();
-	HAL_Delay(500);
-  Get_Maopi();
-	WEIGHT_SCK_DeInit();
-	WEIGHT_DOUT_DeInit();		
-	HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
-	return AT_OK;	
-}
-
-ATEerror_t at_weight_get(const char *param)
-{
-	if(!keep)
-		printf("%0.1f g\r\n",(float)Get_Weight());
-	
-	return AT_OK;
-}
-
-ATEerror_t at_weight_GapValue_set(const char *param)
-{
-	uint16_t gapvalue_a = 0;
-	uint8_t  gapvalue_b = 0;
-	
-	char* pos = strchr(param,'=');
-	char* pos1 = strchr(param,'.');
-	if(pos1 == NULL)
-	{
-		gapvalue_a = atoi((param+(pos-param)+1));
-		gapvalue_b = 0;
-	}
-	else
-	{
-		char inter[10] = {0};
-		for(int i=0;i<pos1-pos-1;i++)
-			inter[i] = param[pos-param+i+1];		
-		
-		gapvalue_a = atoi(inter);
-		gapvalue_b = atoi((param+(pos1-param)+1));
-	}
-	if(gapvalue_b>=10)
-  {
-    return AT_PARAM_ERROR;
-  }	
-	sensor.GapValue = gapvalue_a+((float)gapvalue_b/10.0);
-	Get_Weight();
-		
-  return AT_OK;	
-}
-
-ATEerror_t at_weight_GapValue_get(const char *param)
-{
-	if(sensor.GapValue == 0)
-	{
-		sensor.GapValue = 400.0;
-	}
-	if(keep)
-		printf("AT+WEIGRE=");
-	printf("%0.1f\r\n",sensor.GapValue);
-		
-  return AT_OK;		
-}
-
-/************** 			AT+CDP		**************/
-ATEerror_t at_cdp_run(const char *param)
-{
-	printList(sys.list);
-	return AT_OK;
-}
-
-ATEerror_t at_cdp_set(const char *param)
+/************** 			AT+IMSIRST		**************/
+ATEerror_t at_imsirst_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	uint8_t cdp = param[(pos-param)+1];
-	if(cdp != '0')
+	if(strlen(param) - (pos-param)-1 !=15)
 	{
 		return AT_PARAM_ERROR;
 	}
-	upLink_flash_clear(sys.list);
+	
+	memset(user.imsi,0,sizeof(user.imsi));
+	memcpy(user.imsi,(param+(pos-param)+1),strlen((param+(pos-param)+1)));	
+
+	imsi_reset_flag=1;
+	
 	return AT_OK;
 }
 
-/************** 			AT+EXT		**************/
-ATEerror_t at_ext_get(const char *param)
-{
-	if(keep)
-		printf(AT EXT"=");
-	printf("%d\r\n",sensor.exit_count);
-  return AT_OK;
-}
-
-ATEerror_t at_ext_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	sensor.exit_count = atoi((param+(pos-param)+1));
-	return AT_OK;
-}
-
-/************** 			AT+LDATA		**************/
+/************** 			AT+LASTDATA		**************/
 ATEerror_t at_ldata_get(const char *param)
 {
 	if(keep)
-		printf(AT LDATA"=");
+		printf(AT LASTDATA"=");
 	printf("%s\r\n",(strlen(sensor.data)==0)?"NULL":sensor.data);
 	return AT_OK;
 }
@@ -691,7 +614,6 @@ ATEerror_t at_dnscfg_set(const char *param)
 	{
 		return AT_PARAM_ERROR;
 	}
-
 	memset(user.dns_add,0,sizeof(user.dns_add));
 	memcpy(user.dns_add,(param+(pos-param)+1),strlen((param+(pos-param)+1)));		
 	return AT_OK;
@@ -700,7 +622,7 @@ ATEerror_t at_dnscfg_set(const char *param)
 ATEerror_t at_apn_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >36)
+	if(strlen(param) - (pos-param)-1 >40)
 	{
 		return AT_PARAM_ERROR;
 	}
@@ -715,6 +637,36 @@ ATEerror_t at_apn_get(const char *param)
 	printf("%s\r\n",user.apn);
 	return AT_OK;
 }
+
+/************** 			AT+CH4THR		**************/
+ATEerror_t at_ch4alarm_set(const char *param)
+{
+ uint16_t ch4_temp;
+ char* pos = strchr(param,'=');
+ ch4_temp  = atoi((param+(pos-param)+1));
+ 
+ if((ch4_temp<0)||(ch4_temp>65535))
+ {
+  printf("CH4THR must be 0 to 65535\r\n");
+  return AT_PARAM_ERROR;   
+ }
+ else
+ {
+  CH4_alarm_value=ch4_temp;
+ }
+ return AT_OK;  
+}
+
+
+ATEerror_t at_ch4alarm_get(const char *param)
+{
+	if(keep)
+		printf(AT CH4THR"=");
+	printf("%d\r\n",CH4_alarm_value);
+	
+	return AT_OK;	
+}
+
 /************** 			AT+GETSENSORVALUE		 **************/
 ATEerror_t at_getsensorvalue_set(const char *param)
 {
@@ -738,29 +690,6 @@ ATEerror_t at_getsensorvalue_set(const char *param)
   return AT_OK;
 }
 
-/************** 			AT+DIS_CTL		 **************/
-ATEerror_t at_disctl_get(const char *param)
-{
-	if(keep)
-		printf(AT DIS_CTL"=");
-	printf("%d\r\n",controlMCU_flag);
-  return AT_OK;
-}
-
-ATEerror_t at_disctl_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	uint8_t controlMCU = atoi((param+(pos-param)+1));
-	if(controlMCU != 0 && controlMCU != 1)
-	{
-		return AT_PARAM_ERROR;
-	}
-	
-	controlMCU_flag = controlMCU;
-	
-  return AT_OK;
-}
-
 /************** 			AT+CSQTIME		 **************/
 ATEerror_t at_csqtime_get(const char *param)
 {
@@ -781,7 +710,6 @@ ATEerror_t at_csqtime_set(const char *param)
 	sys.csq_time = tdc;
   return AT_OK;
 }
-
 
 /************** 		Other		 **************/
 char *rtrim(char* str)
@@ -810,57 +738,62 @@ void config_Set(void)
 	
 	general_parameters[0]=sys.pwd[0]<<24 | sys.pwd[1]<<16 	| sys.pwd[2]<<8 | sys.pwd[3];
 	general_parameters[1]=sys.pwd[4]<<24 | sys.pwd[5]<<16 	| sys.pwd[6]<<8 | sys.pwd[7];
-	general_parameters[2]=sys.mod<<24    | sys.tdc;
-	general_parameters[3]=sys.inmod<<24  | sys.protocol<<16 | sys.cfm<<8 		| sys.cum_flag;
+	general_parameters[2]=sys.pwd[8]<<24|  sys.tdc;
+	general_parameters[3]=sys.inmod<<24  | sys.cfm<<8 	| sys.csq_time;
 	general_parameters[4]=sys.rxdl<<16   | sys.power_time;
-	general_parameters[5]=(int)(sensor.GapValue *10000);
-	general_parameters[6]=sensor.exit_count;
-	general_parameters[20]=sys.nband_flag<<24 | sys.csq_time<<8|controlMCU_flag;
+   general_parameters[5]= sys.nband_flag<<8 ;
+	general_parameters[6]=sys.stdc;
+	general_parameters[11]=CH4_alarm_value <<16;
+//	general_parameters[12]=sys.dns_timer<<16 |sys.dns_time<<8;
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.deui);i=i+4,j++)
 			general_parameters[7+j]=user.deui[i+0]<<24 | user.deui[i+1]<<16 | user.deui[i+2]<<8 | user.deui[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.apn);i=i+4,j++)
-			general_parameters[11+j]=user.apn[i+0]<<24 | user.apn[i+1]<<16 | user.apn[i+2]<<8 | user.apn[i+3];
+			general_parameters[18+j]=user.apn[i+0]<<24 | user.apn[i+1]<<16 | user.apn[i+2]<<8 | user.apn[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.dns_add);i=i+4,j++)
-			general_parameters[21+j]=user.dns_add[i+0]<<24 | user.dns_add[i+1]<<16 | user.dns_add[i+2]<<8 | user.dns_add[i+3];
-	
+			general_parameters[13+j]=user.dns_add[i+0]<<24 | user.dns_add[i+1]<<16 | user.dns_add[i+2]<<8 | user.dns_add[i+3];
+
+	for(uint8_t i=0,j=0;i<strlen((char*)user.imsi);i=i+4,j++)
+			general_parameters[28+j]=user.imsi[i+0]<<24 | user.imsi[i+1]<<16 | user.imsi[i+2]<<8 | user.imsi[i+3];
+			
 	for(uint8_t i=0,j=0;i<strlen((char*)user.add);i=i+4,j++)
 			servaddr_parameters[0+j]=user.add[i+0]<<24 | user.add[i+1]<<16 | user.add[i+2]<<8 | user.add[i+3];
-	
-	for(uint8_t i=0,j=0;i<strlen((char*)user.uri);i=i+4,j++)
-			coap_parameters[j]=user.uri[i+0]<<24 | user.uri[i+1]<<16 | user.uri[i+2]<<8 | user.uri[i+3];
-	
-	for(uint8_t i=0,j=0;i<strlen((char*)user.client);i=i+4,j++)
-			mqtt_parameters_basic[j]=user.client[i+0]<<24 | user.client[i+1]<<16 | user.client[i+2]<<8 | user.client[i+3];
+
+	for(uint8_t i=0,j=0;i<strlen((char*)user.deviceid);i=i+4,j++)
+			coap_parameters[j]=user.deviceid[i+0]<<24 | user.deviceid[i+1]<<16 | user.deviceid[i+2]<<8 | user.deviceid[i+3];
+			
+	for(uint8_t i=0,j=0;i<strlen((char*)user.uname);i=i+4,j++)
+			mqtt_parameters_uname[j]=user.uname[i+0]<<24 | user.uname[i+1]<<16 | user.uname[i+2]<<8 | user.uname[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.pwd);i=i+4,j++)
 			mqtt_parameters_pwd[j]=user.pwd[i+0]<<24 | user.pwd[i+1]<<16 | user.pwd[i+2]<<8 | user.pwd[i+3];
 	
-	for(uint8_t i=0,j=0;i<strlen((char*)user.uname);i=i+4,j++)
-			mqtt_parameters_client[j]=user.uname[i+0]<<24 | user.uname[i+1]<<16 | user.uname[i+2]<<8 | user.uname[i+3];
+	for(uint8_t i=0,j=0;i<strlen((char*)user.client);i=i+4,j++)
+			mqtt_parameters_client[j]=user.client[i+0]<<24 | user.client[i+1]<<16 | user.client[i+2]<<8 | user.client[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.pubtopic);i=i+4,j++)
-			mqtt_parameters_topic[j]=user.pubtopic[i+0]<<24 | user.pubtopic[i+1]<<16 | user.pubtopic[i+2]<<8 | user.pubtopic[i+3];
+			mqtt_parameters_pubtopic[j]=user.pubtopic[i+0]<<24 | user.pubtopic[i+1]<<16 | user.pubtopic[i+2]<<8 | user.pubtopic[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.subtopic);i=i+4,j++)
-			mqtt_parameters_topic[16+j]=user.subtopic[i+0]<<24 | user.subtopic[i+1]<<16 | user.subtopic[i+2]<<8 | user.subtopic[i+3];
+			mqtt_parameters_subtopic[j]=user.subtopic[i+0]<<24 | user.subtopic[i+1]<<16 | user.subtopic[i+2]<<8 | user.subtopic[i+3];
 	
 	FLASH_erase(FLASH_USER_START_ADDR_CONFIG,(FLASH_USER_END_ADDR - FLASH_USER_START_ADDR_CONFIG) / FLASH_PAGE_SIZE);
 	FLASH_program(FLASH_USER_START_ADDR_CONFIG,general_parameters, sizeof(general_parameters)/4);
 	FLASH_program(FLASH_USER_START_SERVADDR_ADD,servaddr_parameters, sizeof(servaddr_parameters)/4);
-	FLASH_program(FLASH_USER_START_MQTT_CLIENT,mqtt_parameters_client, sizeof(mqtt_parameters_client)/4);	
 	FLASH_program(FLASH_USER_START_COAP,coap_parameters, sizeof(coap_parameters)/4);
-	FLASH_program(FLASH_USER_START_MQTT_BASIC,mqtt_parameters_basic, sizeof(mqtt_parameters_basic)/4);
-	FLASH_program(FLASH_USER_START_MQTT_TOPIC,mqtt_parameters_topic, sizeof(mqtt_parameters_topic)/4);
-	FLASH_program(FLASH_USER_START_MQTT_PWD,mqtt_parameters_pwd, sizeof(mqtt_parameters_pwd)/4);	
+	FLASH_program(FLASH_USER_START_MQTT_CLIENT,mqtt_parameters_client, sizeof(mqtt_parameters_client)/4);
+	FLASH_program(FLASH_USER_START_MQTT_UNAME,mqtt_parameters_uname, sizeof(mqtt_parameters_uname)/4);
+	FLASH_program(FLASH_USER_START_MQTT_PWD,mqtt_parameters_pwd, sizeof(mqtt_parameters_pwd)/4);
+	FLASH_program(FLASH_USER_START_MQTT_PUBTOPIC,mqtt_parameters_pubtopic, sizeof(mqtt_parameters_pubtopic)/4);
+	FLASH_program(FLASH_USER_START_MQTT_SUBTOPIC,mqtt_parameters_subtopic, sizeof(mqtt_parameters_subtopic)/4);
 }
 
 void config_Get(void)
 {
 	uint32_t add = FLASH_USER_START_ADDR_CONFIG;
-	for(uint8_t i=0,j=0;i<2;i++,j=j+4)
+	for(uint8_t i=0,j=0;i<3;i++,j=j+4)
 	{
 		uint32_t temp  = FLASH_read(add+i*4);
 		sys.pwd[j] 	 = (temp>>24) & 0x000000FF;
@@ -870,7 +803,7 @@ void config_Get(void)
 	}
 	if(strlen((char*)sys.pwd) == 0)
 	{
-		memcpy(sys.pwd,"12345678",8);
+		memcpy(sys.pwd,"123456789",9);
 		sys.pwd_flag = 0;
 	}
 	else if(strlen((char*)sys.pwd)==1 && strchr((char*)sys.pwd,'0'))
@@ -879,48 +812,44 @@ void config_Get(void)
 	}
 	
 	sys.mod = FLASH_read(add+8) >>24;
-	if(sys.mod == 0 || sys.mod > model6)
+	if(sys.mod != model1)
 		sys.mod = model1;
 	
 	sys.tdc = FLASH_read(add+8)  & 0x00FFFFFF;
 	if(sys.tdc == 0)
-		sys.tdc = 3600;
+		sys.tdc = 21600;
 	
 	sys.inmod = FLASH_read(add+12)>>24;
 	if(sys.inmod != '0' && sys.inmod != '1' && sys.inmod != '2' && sys.inmod != '3')
 		sys.inmod = '0';
 	EX_GPIO_Init(sys.inmod-0x30);
 	
-	sys.protocol = FLASH_read(add+12)>>16  & 0x000000FF;
-	if(sys.protocol != COAP_PRO && sys.protocol != UDP_PRO && sys.protocol != MQTT_PRO && sys.protocol != TCP_PRO)
-		sys.protocol = UDP_PRO;
-	
 	sys.cfm = FLASH_read(add+12)>>8 & 0x000000FF;	
 	if(sys.cfm != '0' && sys.cfm != '1')
 		sys.cfm = '0';
 	
-	sys.cum_flag = FLASH_read(add+12) & 0x000000FF;	
-	if(sys.cum_flag != '0' && sys.cum_flag != '1')
-		sys.cum_flag = '0';
-	
 	sys.power_time = FLASH_read(add+16)    & 0x0000FFFF;	
+	if(sys.power_time == 0)
+		sys.power_time = 40000;
+	
 	sys.rxdl       = FLASH_read(add+16)>>16& 0x0000FFFF;
 	
-	sensor.GapValue = FLASH_read(add+20)/10000.0;
-	if(sensor.GapValue == 0.0)
-		sensor.GapValue = 400.0;
+	sys.stdc = FLASH_read(add+24);
+	if(sys.stdc == 0)
+		sys.stdc = 900;
 	
-	sensor.exit_count = FLASH_read(add+24);
+	CH4_alarm_value = FLASH_read(add+44)>>16  & 0x0000FFFF;
 
-	sys.nband_flag = FLASH_read(add+80)>>24 &0xFF;
+	sys.nband_flag=FLASH_read(add+20)>>8&0xFF;
 	if(sys.nband_flag!='0' && sys.nband_flag!='1')
 		sys.nband_flag = '1';
-
-	controlMCU_flag = FLASH_read(add+80) &0xFF;
-
-  sys.csq_time = FLASH_read(add+80)>>8 &0xFF;	
+	
+	sys.csq_time = FLASH_read(add+12) &0xFF;
 	if(sys.csq_time==0)
-		sys.csq_time =5;	
+		sys.csq_time = 5;
+
+	
+
 	
 	add = add+28;
 	for(uint8_t i=0,j=0;i<4;i++,j=j+4)
@@ -934,10 +863,10 @@ void config_Get(void)
 	if(strlen((char*)user.deui) == 0)
 	{
 		sprintf((char*)user.deui, "%s", "NULL");
-	}
-
-	add = FLASH_USER_START_ADDR_CONFIG + 0x04*11;
-	for(uint8_t i=0,j=0;i<9;i++,j=j+4)
+	}		
+	
+	add = FLASH_USER_START_ADDR_CONFIG + 0x04*18;
+	for(uint8_t i=0,j=0;i<10;i++,j=j+4)
 	{
 		uint32_t temp  = FLASH_read(add+i*4);
 		user.apn[j] 	 = (temp>>24) & 0x000000FF;
@@ -950,7 +879,17 @@ void config_Get(void)
 		sprintf((char*)user.apn, "%s", "NULL");
 	}
 	
-		add = FLASH_USER_START_ADDR_CONFIG + 0x04*21;
+	add = FLASH_USER_START_ADDR_CONFIG + 0x04*28;
+	for(uint8_t i=0,j=0;i<4;i++,j=j+4)
+	{
+		uint32_t temp  = FLASH_read(add+i*4);
+		user.imsi[j] 	 = (temp>>24) & 0x000000FF;
+		user.imsi[j+1] = (temp>>16) & 0x000000FF;
+		user.imsi[j+2] = (temp>>8)  & 0x000000FF;
+		user.imsi[j+3] = (temp)     & 0x000000FF;
+	}
+	
+		add = FLASH_USER_START_ADDR_CONFIG + 0x04*13;
 	for(uint8_t i=0,j=0;i<4;i++,j=j+4)
 	{
 		uint32_t temp  = FLASH_read(add+i*4);
@@ -964,8 +903,7 @@ void config_Get(void)
 		sprintf((char*)user.dns_add, "%s", "8.8.8.8,8.8.4.4");
 	}
 	
-	
-	add = FLASH_USER_START_SERVER_ADD;
+	add = FLASH_USER_START_SERVADDR_ADD;
 	for(uint8_t i=0,j=0;i<18;i++,j=j+4)
 	{
 		uint32_t temp = FLASH_read(add+i*4);
@@ -978,40 +916,39 @@ void config_Get(void)
 	{
 		sprintf((char*)user.add, "%s", "NULL");
 	}
-	
-	//coap-option
+
 	add = FLASH_USER_START_COAP;
-	for(uint8_t i=0,j=0;i<10;i++,j=j+4)
+	for(uint8_t i=0,j=0;i<4;i++,j=j+4)
 	{
 		uint32_t temp = FLASH_read(add+i*4);
-		user.uri[j] 	= (temp>>24) & 0x000000FF;
-		user.uri[j+1] = (temp>>16) & 0x000000FF;
-		user.uri[j+2] = (temp>>8)  & 0x000000FF;
-		user.uri[j+3] = (temp)     & 0x000000FF;
+		user.deviceid[j] 	= (temp>>24) & 0x000000FF;
+		user.deviceid[j+1] = (temp>>16) & 0x000000FF;
+		user.deviceid[j+2] = (temp>>8)  & 0x000000FF;
+		user.deviceid[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.uri) == 0)
+	if(strlen((char*)user.deviceid) == 0)
 	{
-		sprintf((char*)user.uri, "%s", "NULL");
+		sprintf((char*)user.deviceid, "%s", "NULL");
 	}
 	
 	//mqtt-uname
-	add = FLASH_USER_START_MQTT_BASIC;
-	for(uint8_t i=0,j=0;i<10;i++,j=j+4)
+	add = FLASH_USER_START_MQTT_UNAME;
+	for(uint8_t i=0,j=0;i<32;i++,j=j+4)
 	{
 		uint32_t temp   = FLASH_read(add+i*4);
-		user.client[j] 	= (temp>>24) & 0x000000FF;
-		user.client[j+1] = (temp>>16) & 0x000000FF;
-		user.client[j+2] = (temp>>8)  & 0x000000FF;
-		user.client[j+3] = (temp)     & 0x000000FF;
+		user.uname[j] 	= (temp>>24) & 0x000000FF;
+		user.uname[j+1] = (temp>>16) & 0x000000FF;
+		user.uname[j+2] = (temp>>8)  & 0x000000FF;
+		user.uname[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.client) == 0)
+	if(strlen((char*)user.uname) == 0)
 	{
-		sprintf((char*)user.client, "%s", "NULL");
+		sprintf((char*)user.uname, "%s", "NULL");
 	}
 	
 	//mqtt-pwd
 	add = FLASH_USER_START_MQTT_PWD;
-	for(uint8_t i=0,j=0;i<32;i++,j=j+4)
+	for(uint8_t i=0,j=0;i<50;i++,j=j+4)
 	{
 		uint32_t temp = FLASH_read(add+i*4);
 		user.pwd[j] 	= (temp>>24) & 0x000000FF;
@@ -1026,21 +963,21 @@ void config_Get(void)
 
 	//mqtt-client
 	add = FLASH_USER_START_MQTT_CLIENT;
-	for(uint8_t i=0,j=0;i<13;i++,j=j+4)
+	for(uint8_t i=0,j=0;i<32;i++,j=j+4)
 	{
 		uint32_t temp    = FLASH_read(add+i*4);		
-		user.uname[j] 	 = (temp>>24) & 0x000000FF;
-		user.uname[j+1] = (temp>>16) & 0x000000FF;
-		user.uname[j+2] = (temp>>8)  & 0x000000FF;
-		user.uname[j+3] = (temp)     & 0x000000FF;
+		user.client[j] 	 = (temp>>24) & 0x000000FF;
+		user.client[j+1] = (temp>>16) & 0x000000FF;
+		user.client[j+2] = (temp>>8)  & 0x000000FF;
+		user.client[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.uname) == 0)
+	if(strlen((char*)user.client) == 0)
 	{
-		sprintf((char*)user.uname, "%s", "NULL");
+		sprintf((char*)user.client, "%s", "NULL");
 	}
 	//mqtt-pubtopic
-	add = FLASH_USER_START_MQTT_TOPIC;
-	for(uint8_t i=0,j=0;i<16;i++,j=j+4)
+	add = FLASH_USER_START_MQTT_PUBTOPIC;
+	for(uint8_t i=0,j=0;i<32;i++,j=j+4)
 	{
 		uint32_t temp      = FLASH_read(add+i*4);		
 		user.pubtopic[j] 	 = (temp>>24) & 0x000000FF;
@@ -1048,13 +985,10 @@ void config_Get(void)
 		user.pubtopic[j+2] = (temp>>8)  & 0x000000FF;
 		user.pubtopic[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.pubtopic) == 0)
-	{
-		sprintf((char*)user.pubtopic, "%s", "NULL");
-	}
+	sprintf((char*)user.pubtopic, "$sys/%s/%s/dp/post/json",user.uname,user.client );
 	//mqtt-subtopic
-	add = FLASH_USER_START_MQTT_TOPIC+0x04*16;
-	for(uint8_t i=0,j=0;i<16;i++,j=j+4)
+	add = FLASH_USER_START_MQTT_SUBTOPIC;
+	for(uint8_t i=0,j=0;i<32;i++,j=j+4)
 	{
 		uint32_t temp      = FLASH_read(add+i*4);		
 		user.subtopic[j] 	 = (temp>>24) & 0x000000FF;
@@ -1062,8 +996,5 @@ void config_Get(void)
 		user.subtopic[j+2] = (temp>>8)  & 0x000000FF;
 		user.subtopic[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.subtopic) == 0)
-	{
-		sprintf((char*)user.subtopic, "%s", "NULL");
-	}
+		sprintf((char*)user.subtopic, "$sys/%s/%s/cmd/#",user.uname,user.client);
 }

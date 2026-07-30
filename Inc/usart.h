@@ -1,4 +1,3 @@
-/* USER CODE BEGIN Header */
 /**
   ******************************************************************************
   * @file    usart.h
@@ -7,16 +6,16 @@
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2021 STMicroelectronics.
-  * All rights reserved.
+  * <h2><center>&copy; Copyright (c) 2021 STMicroelectronics.
+  * All rights reserved.</center></h2>
   *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
+  * This software component is licensed by ST under BSD 3-Clause license,
+  * the "License"; You may not use this file except in compliance with the
+  * License. You may obtain a copy of the License at:
+  *                        opensource.org/licenses/BSD-3-Clause
   *
   ******************************************************************************
   */
-/* USER CODE END Header */
 /* Define to prevent recursive inclusion -------------------------------------*/
 #ifndef __USART_H__
 #define __USART_H__
@@ -34,24 +33,20 @@ extern "C" {
 /* USER CODE END Includes */
 
 extern UART_HandleTypeDef hlpuart1;
-extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
-
+extern UART_HandleTypeDef huart5;
 /* USER CODE BEGIN Private defines */
 #define RXSIZE 1
 /* Serial 2 switch control */
 #define  UART2_ENABLE_RE()       huart2.Instance->CR1|= (uint32_t)0x0004	            
 #define  UART2_DISABLE_RE()      huart2.Instance->CR1&= (~(uint32_t)0x0004) 
 
-void uart1_Init(void);
-void uart1_IoDeInit(void);
 void My_UARTEx_StopModeWakeUp(UART_HandleTypeDef* uartHandle);
 /* USER CODE END Private defines */
 
 void MX_LPUART1_UART_Init(void);
-void MX_USART1_UART_Init(void);
 void MX_USART2_UART_Init(void);
-
+void MX_USART5_UART_Init(void);
 /* USER CODE BEGIN Prototypes */
 
 #define user_main_printf(format, ...) 	printf("[%d]" format "\r\n",HAL_GetTick(),##__VA_ARGS__)
@@ -76,3 +71,4 @@ void MX_USART2_UART_Init(void);
 
 #endif /* __USART_H__ */
 
+/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

@@ -60,16 +60,6 @@ typedef enum
 #define QDNS 				"+QDNS"											/* QDNS. */
 #define QIDNSCFG		"+QIDNSCFG"									/* QDNS config. */
 
-#define NSOCL				"+NSOCL"										/* closed socked */
-#define NSOCLI			"+NSOCLI"										/* Socket Close Indicator(Response Only),TCP only  */
-#define NSOCR				"+NSOCR"										/* Create SOCKET */
-#define NSOCO				"+NSOCO"										/* Connect Command (TCP Only) */
-#define NSOSD				"+NSOSD"										/* Send Command (TCP Only) */
-#define NSOST				"+NSOST"										/* SendTo Command (UDP Only) */
-#define NSOSTF			"+NSOSTF"										/* SendTo Command with Flags (UDP Only)*/
-#define NSORF				"+NSORF" 										/* Read message*/
-#define NSOSTR  		"+NSOSTR"                   /* TCP/UDP send instruction command */
-
 #define QMTCFG  		"+QMTCFG"										/* MQTT configuration parameters */
 #define QMTOPEN			"+QMTOPEN"				  				/* Create MQTT connection */
 #define QMTCONN 		"+QMTCONN"                  /* Connect a client to MQTT server */
@@ -78,16 +68,6 @@ typedef enum
 #define QMTRECV 		"+QMTRECV"									/* Receive Data */
 #define QMTDISC 		"+QMTDISC"									/* Disconnect a client from MQTT server */
 #define QMTSTAT			"+QMTSTAT"									/* URC to Indicate State Change in MQTT Link Layer */
-
-#define QCOAPCREATE "+QCOAPCREATE"							/* Create the CoAP context. */
-#define QCOAPCFG 		"+QCOAPCFG"									/* Configure to show the CoAP option of sender. */
-#define QCOAPOPTION "+QCOAPOPTION"							/* Configure CoAP Options */
-#define QCOAPSEND   "+QCOAPSEND"								/* Send Data */
-#define QCOAPDEL    "+QCOAPDEL"									/* Delete the CoAP context */
-#define QCOAPURC		"+QCOAPURC"
-
-#define QCOAPOPEN   "+QCOAPOPEN"							/* COAP Configure server address. */
-#define QCOAPCLOSE  "+QCOAPCLOSE"							/* Delete a CoAP Context. */
 typedef enum
 {
 	_AT = 0,					 	//
@@ -106,27 +86,7 @@ typedef enum
 	_AT_CSQ,       	//Singal
 	_AT_QDNSCFG,    //DNSCFG
 	_AT_QDNS,       //DNS
-/*COAP*/
-	_AT_COAP_CONFIG,//CoAP Configuration Command
-	_AT_COAP_OPEN,	//OPEN COAP PORT
-	_AT_COAP_OPTION,//Configure CoAP Options
-	_AT_COAP_SEND_CONFIG,  //SEND DATA
-	_AT_COAP_SEND,  //SEND DATA
-	_AT_COAP_READ,  //READ DATA	
-	_AT_COAP_CLOSE, //CLOSE UDP PORT
-	_AT_COAP_URI,
-/*COAP BC95-GV*/
-  _AT_COAP_OPEN_CONFIG_95GV,
-	_AT_COAP_OPTION_95GV,
-	_AT_COAP_SEND_CONFIG_95GV,
-	_AT_COAP_CLOSE_BC95GV,
-	_AT_COAP_URI_95GV,
-/*UDP*/
-	_AT_UDP_OPEN,		//OPEN UDP PORT
-	_AT_UDP_SEND,   //SEND DATA
-	_AT_UDP_READ,   //READ DATA	
-	_AT_UDP_CLOSE,  //CLOSE UDP PORT
-	_AT_UDP_URI,
+	_AT_GETDATA,       //GETDATA
 /*MQTT*/
 	_AT_MQTT_Config,//MQTT configuration
 	_AT_MQTT_OPEN,  //OPEN MQTT PORT
@@ -137,13 +97,6 @@ typedef enum
 	_AT_MQTT_READ,  //READ DATA	
 	_AT_MQTT_CLOSE, //CLOSE MQTT PORT
 	_AT_MQTT_URI,
-/*TCP*/	
-	_AT_TCP_OPEN,		//OPEN TCP PORT
-	_AT_TCP_CONN,		//Connect to server
-	_AT_TCP_SEND,   //SEND DATA
-	_AT_TCP_READ,   //READ DATA	
-	_AT_TCP_CLOSE,  //CLOSE TCP PORT	
-	_AT_TCP_URI,
 	
 	_AT_NRB,			  //restart
 	_AT_NRB2,			  //restart
@@ -166,9 +119,6 @@ typedef struct
 	uint8_t  	uplink_flag;								 //Send flag 
 	uint8_t   dns_flag;										 //DNS flag 
 	uint8_t  	recieve_flag;				 				 //Serial reception completion flag
-	uint8_t		recieve_ack_flag;
-	uint8_t   resend_count;
-	char     recieve_data[512];	   			 	 //Receive data
 	uint8_t		imsi[20];						 				 //IMSI number
 	uint8_t		imei[20];						 				 //IMEI number
 	USART			usart;
@@ -228,7 +178,6 @@ NB_TaskStatus nb_cfunoff_run(const char* param);
 NB_TaskStatus nb_cfunoff_set(const char* param);
 NB_TaskStatus nb_cfunoff_get(const char* param);
 NB_TaskStatus nb_nconfig_run(const char* param);
-
 NB_TaskStatus nb_nband_run(const char* param);
 NB_TaskStatus nb_nband_set(const char* param);
 NB_TaskStatus nb_nband_get(const char* param);
@@ -261,67 +210,6 @@ NB_TaskStatus nb_csq_get(const char* param);
 NB_TaskStatus nb_nrb_run(const char* param);
 NB_TaskStatus nb_nrb2_run(const char* param);
 
-NB_TaskStatus nb_COAP_open_run(const char* param);
-NB_TaskStatus nb_COAP_open_set(const char* param);
-NB_TaskStatus nb_COAP_open_get(const char* param);
-
-NB_TaskStatus nb_COAP_config_run(const char* param);
-NB_TaskStatus nb_COAP_config_set(const char* param);
-NB_TaskStatus nb_COAP_config_get(const char* param);
-
-NB_TaskStatus nb_COAP_option_run(const char* param);
-NB_TaskStatus nb_COAP_option_set(const char* param);
-NB_TaskStatus nb_COAP_option_get(const char* param);
-
-NB_TaskStatus nb_COAP_send_config_run(const char* param);
-NB_TaskStatus nb_COAP_send_config_set(const char* param);
-
-NB_TaskStatus nb_COAP_send_run(const char* param);
-NB_TaskStatus nb_COAP_send_set(const char* param);
-
-NB_TaskStatus nb_COAP_read_run(const char* param);
-NB_TaskStatus nb_COAP_read_set(const char* param);
-NB_TaskStatus nb_COAP_read_get(const char* param);
-
-NB_TaskStatus nb_COAP_close_run(const char* param);
-NB_TaskStatus nb_COAP_close_set(const char* param);
-NB_TaskStatus nb_COAP_close_get(const char* param);
-
-NB_TaskStatus nb_COAP_uri_run(const char* param);
-
-NB_TaskStatus nb_COAP_open_config95gv_run(const char* param);
-NB_TaskStatus nb_COAP_open_config95gv_set(const char* param);
-
-NB_TaskStatus nb_COAP_option95gv_run(const char* param);
-NB_TaskStatus nb_COAP_option95gv_set(const char* param);
-NB_TaskStatus nb_COAP_option95gv_get(const char* param);
-
-NB_TaskStatus nb_COAP_send_config95gv_run(const char* param);
-NB_TaskStatus nb_COAP_send_config95gv_set(const char* param);
-
-NB_TaskStatus nb_COAP_closebc95gv_run(const char* param);
-NB_TaskStatus nb_COAP_closebc95gv_set(const char* param);
-NB_TaskStatus nb_COAP_closebc95gv_get(const char* param);
-
-NB_TaskStatus nb_COAP_uri95gv_run(const char* param);
-
-NB_TaskStatus nb_UDP_open_run(const char* param);
-NB_TaskStatus nb_UDP_open_set(const char* param);
-NB_TaskStatus nb_UDP_open_get(const char* param);
-
-NB_TaskStatus nb_UDP_send_run(const char* param);
-NB_TaskStatus nb_UDP_send_set(const char* param);
-
-NB_TaskStatus nb_UDP_read_run(const char* param);
-NB_TaskStatus nb_UDP_read_set(const char* param);
-NB_TaskStatus nb_UDP_read_get(const char* param);
-
-NB_TaskStatus nb_UDP_close_run(const char* param);
-NB_TaskStatus nb_UDP_close_set(const char* param);
-NB_TaskStatus nb_UDP_close_get(const char* param);
-
-NB_TaskStatus nb_UDP_uri_run(const char* param);
-
 NB_TaskStatus nb_MQTT_config_set(const char* param);
 
 NB_TaskStatus nb_MQTT_open_run(const char* param);
@@ -347,26 +235,6 @@ NB_TaskStatus nb_MQTT_close_set(const char* param);
 
 NB_TaskStatus nb_MQTT_uri_run(const char* param);
 
-NB_TaskStatus nb_TCP_open_run(const char* param);
-NB_TaskStatus nb_TCP_open_set(const char* param);
-NB_TaskStatus nb_TCP_open_get(const char* param);
-
-NB_TaskStatus nb_TCP_conn_run(const char* param);
-NB_TaskStatus nb_TCP_conn_set(const char* param);
-NB_TaskStatus nb_TCP_conn_get(const char* param);
-
-NB_TaskStatus nb_TCP_send_run(const char* param);
-NB_TaskStatus nb_TCP_send_set(const char* param);
-
-NB_TaskStatus nb_TCP_read_run(const char* param);
-NB_TaskStatus nb_TCP_read_set(const char* param);
-NB_TaskStatus nb_TCP_read_get(const char* param);
-
-NB_TaskStatus nb_TCP_close_run(const char* param);
-NB_TaskStatus nb_TCP_close_set(const char* param);
-NB_TaskStatus nb_TCP_close_get(const char* param);
-
-NB_TaskStatus nb_TCP_uri_run(const char* param);
 
 struct NBTASK 
 {
@@ -599,257 +467,16 @@ static struct NBTASK NBTask[] =
 		.get						= nb_qdns_get,
 		.nb_cmd_status  = NB_IDIE,
   },
-/**************** COAP_QCOAPCFG	****************/
+/**************** GETDATA	****************/
 	{		
-    .ATSendStr 			= AT QCOAPCFG "=\"Showrspopt\",1" NEWLINE,
+    .ATSendStr 			= NULL,
 		.ATRecStrOK  		= "OK",
 		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_CONFIG,
-		.len_string 		= sizeof(AT QCOAPCFG "=\"Showrspopt\",1" NEWLINE) - 1,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_COAP_config_run,
-		.set						= nb_COAP_config_set,
-		.get						= nb_COAP_config_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** COAP_OPEN	****************/
-	{
-    .ATSendStr 			= AT QCOAPCREATE "=56830" NEWLINE,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_OPEN,
-		.len_string 		= sizeof(AT QCOAPCREATE "=56830" NEWLINE) - 1,
-		.time_out 			= 500,
+		.cmd_num        = _AT_GETDATA,
+		.len_string 		= 0,
+		.time_out 			= 300,
 		.try_num        = 4,
-    .run 						= nb_COAP_open_run,
-		.set						= nb_COAP_open_set,
-		.get						= nb_COAP_open_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** COAP_QCOAPOPTION	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_OPTION,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_COAP_option_run,
-		.set						= nb_COAP_option_set,
-		.get						= nb_COAP_option_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** COAP_SEND_CONFIG	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= ">",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_SEND_CONFIG,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 4,
-    .run 						= nb_COAP_send_config_run,
-		.set						= nb_COAP_send_config_set,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** COAP_SEND	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_SEND,
-		.len_string 		= 0,
-		.time_out 			= 1000,
-		.try_num        = 4,
-    .run 						= nb_COAP_send_run,
-		.set						= nb_COAP_send_set,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** COAP_READ	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_READ,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 4,
-    .run 						= nb_COAP_read_run,
-		.set						= nb_COAP_read_set,
-		.get						= nb_COAP_read_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** COAP_CLOSED	****************/
-	{		
-    .ATSendStr 			= AT QCOAPDEL NEWLINE,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_CLOSE,
-		.len_string 		= sizeof(AT QCOAPDEL NEWLINE) - 1,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_COAP_close_run,
-		.set						= nb_COAP_close_set,
-		.get						= nb_COAP_close_get,
-		.nb_cmd_status  = NB_IDIE,
-  },		
-/**************** COAP_URI	****************/
-
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= NULL,
-		.ATRecStrError  = NULL,
-		.cmd_num        = _AT_COAP_URI,
-		.len_string 		= 0,
-		.time_out 			= 0,
-		.try_num        = 0,
-    .run 						= nb_COAP_uri_run,
-		.set						= nb_null_run,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-	
-/**************** _AT_COAP_OPEN_CONFIG_95GV	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_OPEN_CONFIG_95GV,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 4,
-    .run 						= nb_COAP_open_config95gv_run,
-		.set						= nb_COAP_open_config95gv_set,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },	
-/**************** COAP_QCOAPOPTION_95GV	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_OPTION_95GV,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_COAP_option95gv_run,
-		.set						= nb_COAP_option95gv_set,
-		.get						= nb_COAP_option95gv_get,
-		.nb_cmd_status  = NB_IDIE,
-  },	
-/**************** COAP_SEND_CONFIG_95GV	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_SEND_CONFIG_95GV,
-		.len_string 		= 0,
-		.time_out 			= 1000,
-		.try_num        = 3,
-    .run 						= nb_COAP_send_config95gv_run,
-		.set						= nb_COAP_send_config95gv_set,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },	
-/**************** COAP_CLOSED_BC95GV	****************/
-	{		
-    .ATSendStr 			= AT QCOAPCLOSE "=0" NEWLINE,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_COAP_CLOSE_BC95GV,
-		.len_string 		= sizeof(AT QCOAPCLOSE "=0" NEWLINE) - 1,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_COAP_closebc95gv_run,
-		.set						= nb_COAP_closebc95gv_set,
-		.get						= nb_COAP_closebc95gv_get,
-		.nb_cmd_status  = NB_IDIE,	
-		 },
-/**************** _AT_COAP_URI_95GV	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= NULL,
-		.ATRecStrError  = NULL,
-		.cmd_num        = _AT_COAP_URI_95GV,
-		.len_string 		= 0,
-		.time_out 			= 0,
-		.try_num        = 0,
-    .run 						= nb_COAP_uri95gv_run,
-		.set						= nb_null_run,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** UDP_OPEN	****************/
-	{
-    .ATSendStr 			= AT NSOCR "=DGRAM,17,0,1" NEWLINE,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_UDP_OPEN,
-		.len_string 		= sizeof(AT NSOCR "=DGRAM,17,0,1" NEWLINE) - 1,
-		.time_out 			= 500,
-		.try_num        = 4,
-    .run 						= nb_UDP_open_run,
-		.set						= nb_UDP_open_set,
-		.get						= nb_UDP_open_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-	
-/**************** UDP_SEND	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_UDP_SEND,
-		.len_string 		= 0,
-		.time_out 			= 1000,
-		.try_num        = 4,
-    .run 						= nb_UDP_send_run,
-		.set						= nb_UDP_send_set,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** UDP_READ	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_UDP_READ,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 4,
-    .run 						= nb_UDP_read_run,
-		.set						= nb_UDP_read_set,
-		.get						= nb_UDP_read_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** UDP_CLOSED	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_UDP_CLOSE,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_UDP_close_run,
-		.set						= nb_UDP_close_set,
-		.get						= nb_UDP_close_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** UDP_URI	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= NULL,
-		.ATRecStrError  = NULL,
-		.cmd_num        = _AT_UDP_URI,
-		.len_string 		= 0,
-		.time_out 			= 0,
-		.try_num        = 0,
-    .run 						= nb_UDP_uri_run,
+    .run 						= nb_null_run,
 		.set						= nb_null_run,
 		.get						= nb_null_run,
 		.nb_cmd_status  = NB_IDIE,
@@ -972,90 +599,6 @@ static struct NBTASK NBTask[] =
 		.time_out 			= 0,
 		.try_num        = 0,
     .run 						= nb_MQTT_uri_run,
-		.set						= nb_null_run,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** TCP_OPEN	****************/
-	{		
-    .ATSendStr 			= AT NSOCR "=STREAM,6,0,1" NEWLINE,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_TCP_OPEN,
-		.len_string 		= sizeof(AT NSOCR "=STREAM,6,0,1" NEWLINE) - 1,
-		.time_out 			= 1000,
-		.try_num        = 4,
-    .run 						= nb_TCP_open_run,
-		.set						= nb_TCP_open_set,
-		.get						= nb_TCP_open_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** TCP_CONN	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_TCP_CONN,
-		.len_string 		= 0,
-		.time_out 			= 1000,
-		.try_num        = 4,
-    .run 						= nb_TCP_conn_run,
-		.set						= nb_TCP_conn_set,
-		.get						= nb_TCP_conn_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** TCP_SEND	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_TCP_SEND,
-		.len_string 		= 0,
-		.time_out 			= 1000,
-		.try_num        = 4,
-    .run 						= nb_TCP_send_run,
-		.set						= nb_TCP_send_set,
-		.get						= nb_null_run,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** TCP_READ	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_TCP_READ,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 4,
-    .run 						= nb_TCP_read_run,
-		.set						= nb_TCP_read_set,
-		.get						= nb_TCP_read_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** TCP_CLOSED	****************/
-	{		
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= "OK",
-		.ATRecStrError  = "ERROR",
-		.cmd_num        = _AT_TCP_CLOSE,
-		.len_string 		= 0,
-		.time_out 			= 500,
-		.try_num        = 2,
-    .run 						= nb_TCP_close_run,
-		.set						= nb_TCP_close_set,
-		.get						= nb_TCP_close_get,
-		.nb_cmd_status  = NB_IDIE,
-  },
-/**************** TCP_URI	****************/
-	{
-    .ATSendStr 			= NULL,
-		.ATRecStrOK  		= NULL,
-		.ATRecStrError  = NULL,
-		.cmd_num        = _AT_TCP_URI,
-		.len_string 		= 0,
-		.time_out 			= 0,
-		.try_num        = 0,
-    .run 						= nb_TCP_uri_run,
 		.set						= nb_null_run,
 		.get						= nb_null_run,
 		.nb_cmd_status  = NB_IDIE,

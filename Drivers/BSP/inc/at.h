@@ -1,6 +1,7 @@
 #ifndef _at_h_
 #define _at_h_
 
+#include <stdbool.h>
 #include "stdio.h"
 #include "ctype.h"
 #include "string.h"
@@ -11,42 +12,40 @@
 
 /* AT Command strings. Commands start with AT */
 #define AT      	 "AT"
-#define MODEL			 "+MODEL"
+#define VER			   "+VER"
 #define RESET      "Z"
-#define CFGMOD     "+CFGMOD"
-#define DEUI     	 "+DEUI"
+#define SLEEP     "+SLEEP"
+#define IMEI     	 "+IMEI"
+#define IMSI     	 "+IMSI"
 
-#define SERVADDR   "+SERVADDR"
-#define URI   		 "+URI"
+#define SERIP   "+SERIP"
 
 #define FDR        "+FDR"
 #define TDC        "+TDC"
+#define STDC        "+STDC"
 #define PWORD      "+PWORD"
 #define CFG        "+CFG"
 #define INTMOD		 "+INTMOD"
 #define APN        "+APN"
 
-#define CLIENT	 	 "+CLIENT"
-#define UNAME			 "+UNAME"
-#define PWD				 "+PWD"
+#define DEVID	 	 "+DEVID"
+#define DEVNAME	 	 "+DEVNAME"
+#define PROID			 "+PROID"
+#define AUTHINFO				 "+AUTHINFO"
 #define PUBTOPIC	 "+PUBTOPIC"
 #define SUBTOPIC	 "+SUBTOPIC"
 
-#define CLRCOUNT   "+CLRCOUNT"
-#define _5VT    	 "+5VT"
-#define EXT      	 "+EXT"
-#define PRO     	 "+PRO"
+#define RELAY    	 "+RELAY"
 #define CFM     	 "+CFM"
 #define RXDL     	 "+RXDL"
-#define WEIGRE     "+WEIGRE"
-#define WEIGAP     "+WEIGAP"
-#define CDP     	 "+CDP"
-#define LDATA      "+LDATA"
-#define CUM      	 "+CUM" 		//Cache upload mechanism
+
+#define TCUSTOMIZE      "+TCUSTOMIZE"
+#define LASTDATA      "+LASTDATA"
+#define CH4THR     "+CH4THR"
+#define IMSIRST      	 "+IMSIRST" 	 
 #define GETSENSORVALUE      "+GETSENSORVALUE"
-#define FBAND      "+FBAND" 	//Automatically modify the frequency band
 #define DNSCFG     "+DNSCFG"	//DNS Server
-#define DIS_CTL     "+DIS_CTL"
+#define FBAND      "+FBAND" 	//Automatically modify the frequency band
 #define CSQTIME     "+CSQTIME"
 /**********************************************/
 
@@ -74,8 +73,7 @@ ATEerror_t at(const char *param);
 ATEerror_t at_que(const char *param);
 ATEerror_t at_model_get(const char *param);
 ATEerror_t at_reset_run(const char *param);
-ATEerror_t at_mod_set(const char *param);
-ATEerror_t at_mod_get(const char *param);
+ATEerror_t at_sleep_run(const char *param);
 ATEerror_t at_pword_get(const char *param);
 ATEerror_t at_pword_set(const char *param);
 ATEerror_t at_fdr_run(const char *param);
@@ -84,11 +82,13 @@ ATEerror_t at_cfg_run(const char *param);
 ATEerror_t at_deui_set(const char *param);
 ATEerror_t at_deui_get(const char *param);
 
+ATEerror_t at_imsi_get(const char *param);
+
 ATEerror_t at_servaddr_get(const char *param);
 ATEerror_t at_servaddr_set(const char *param);
 
-ATEerror_t at_uri_get(const char *param);
-ATEerror_t at_uri_set(const char *param);
+ATEerror_t at_devid_get(const char *param);
+ATEerror_t at_devid_set(const char *param);
 
 ATEerror_t at_client_get(const char *param);
 ATEerror_t at_client_set(const char *param);
@@ -102,32 +102,23 @@ ATEerror_t at_subtopic_get(const char *param);
 ATEerror_t at_subtopic_set(const char *param);
 ATEerror_t at_tdc_get(const char *param);
 ATEerror_t at_tdc_set(const char *param);
+ATEerror_t at_stdc_get(const char *param);
+ATEerror_t at_stdc_set(const char *param);
 ATEerror_t at_inmod_set(const char *param);
 ATEerror_t at_inmod_get(const char *param);
 ATEerror_t at_5vt_set(const char *param);
 ATEerror_t at_5vt_get(const char *param);
-ATEerror_t at_cntfac_set(const char *param);
-ATEerror_t at_cntfac_get(const char *param);
-ATEerror_t at_pro_set(const char *param);
-ATEerror_t at_pro_get(const char *param);
+
 ATEerror_t at_cfm_set(const char *param);
 ATEerror_t at_cfm_get(const char *param);
-ATEerror_t at_cum_set(const char *param);
-ATEerror_t at_cum_get(const char *param);
 ATEerror_t at_rxdl_set(const char *param);
 ATEerror_t at_rxdl_get(const char *param);
 
-ATEerror_t at_weight_reset(const char *param);
-ATEerror_t at_weight_get(const char *param);
-ATEerror_t at_weight_GapValue_set(const char *param);
-ATEerror_t at_weight_GapValue_get(const char *param);
-ATEerror_t at_ext_get(const char *param);
-ATEerror_t at_ext_set(const char *param);
-ATEerror_t at_cdp_run(const char *param);
-ATEerror_t at_cdp_set(const char *param);
+ATEerror_t at_imsirst_get(const char *param);
+ATEerror_t at_imsirst_set(const char *param);
 
-ATEerror_t at_fband_get(const char *param);
-ATEerror_t at_fband_set(const char *param);
+ATEerror_t at_tcus_get(const char *param);
+ATEerror_t at_tcus_set(const char *param);
 
 ATEerror_t at_ldata_get(const char *param);
 ATEerror_t at_dnscfg_get(const char *param);
@@ -135,10 +126,10 @@ ATEerror_t at_dnscfg_set(const char *param);
 ATEerror_t at_apn_set(const char *param);
 ATEerror_t at_apn_get(const char *param);
 
-ATEerror_t at_disctl_set(const char *param);
-ATEerror_t at_disctl_get(const char *param);
-
 ATEerror_t at_return_error(const char *param);
+
+ATEerror_t at_ch4alarm_set(const char *param);
+ATEerror_t at_ch4alarm_get(const char *param);
 
 ATEerror_t at_getsensorvalue_set(const char *param);
 
@@ -164,12 +155,12 @@ struct ATCommand_s
 
 static const struct ATCommand_s ATCommand[] =
 {
-	/** AT+MODEL **/	
+	/** AT+VER **/	
   {		
-    .string = AT MODEL,
-		.size_string = sizeof(MODEL) - 1,
+    .string = AT VER,
+		.size_string = sizeof(VER) - 1,
 #ifndef NO_HELP
-    .help_string = AT MODEL "   : Get module information",
+    .help_string = AT VER "   : Get firmware version information",
 #endif
     .get = at_model_get,
     .set = at_return_error,
@@ -186,28 +177,50 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_return_error,
     .run = at_reset_run,
   },
-	/** AT+CFGMOD **/	
+	/** AT+SLEEP **/	
   {
-    .string = AT CFGMOD,
-		.size_string = sizeof(CFGMOD) - 1,
+    .string = AT SLEEP,
+		.size_string = sizeof(SLEEP) - 1,
 #ifndef NO_HELP
-    .help_string = AT CFGMOD "  : Working mode selection",
+    .help_string = AT SLEEP "  : Entering PSM mode",
 #endif
-    .get = at_mod_get,
-    .set = at_mod_set,
+    .get = at_return_error,
+    .set = at_return_error,
+    .run = at_sleep_run,
+  },
+			/** AT+IMSIRST **/	
+	{
+    .string = AT IMSIRST,
+		.size_string = sizeof(IMSIRST) - 1,
+#ifndef NO_HELP
+    .help_string = AT IMSIRST "    : Set the current IMSI",
+#endif
+    .get = at_return_error,
+    .set = at_imsirst_set,
     .run = at_return_error,
   },
-	/** AT+DEUI **/	
+	/** AT+IMEI **/	
   {
-    .string = AT DEUI,
-		.size_string = sizeof(DEUI) - 1,
+    .string = AT IMEI,
+		.size_string = sizeof(IMEI) - 1,
 #ifndef NO_HELP
-    .help_string = AT DEUI "    : Get or set the Device ID",
+    .help_string = AT IMEI "    : Get or set IMEI",
 #endif
     .get = at_deui_get,
     .set = at_deui_set,
     .run = at_return_error,
   },
+	/** AT+IMSI **/	
+  {
+    .string = AT IMSI,
+		.size_string = sizeof(IMSI) - 1,
+#ifndef NO_HELP
+    .help_string = AT IMSI "    : Get IMSI",
+#endif
+    .get = at_imsi_get,
+    .set = at_return_error,
+    .run = at_return_error,
+  },	
 	/** AT+PWORD **/
 	{
     .string = AT PWORD,
@@ -241,56 +254,56 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_return_error,
     .run = at_cfg_run,
   },
-		/** AT+SERVADDR **/	
+		/** AT+SERIP **/	
 	{
-    .string = AT SERVADDR,
-		.size_string = sizeof(SERVADDR) - 1,
+    .string = AT SERIP,
+		.size_string = sizeof(SERIP) - 1,
 #ifndef NO_HELP
-    .help_string = AT SERVADDR ": Get or Set the Server address",
+    .help_string = AT SERIP ": Get or Set the Server address",
 #endif
     .get = at_servaddr_get,
     .set = at_servaddr_set,
     .run = at_return_error,
   },
-			/** AT+URI **/	
+		/** AT+DEVID **/	
 	{
-    .string = AT URI,
-		.size_string = sizeof(URI) - 1,
+    .string = AT DEVID,
+		.size_string = sizeof(DEVID) - 1,
 #ifndef NO_HELP
-    .help_string = AT URI "     : Get or set CoAP options",
+    .help_string = AT DEVID "  : Get or Set the device ID",
 #endif
-    .get = at_uri_get,
-    .set = at_uri_set,
+    .get = at_devid_get,
+    .set = at_devid_set,
     .run = at_return_error,
-  },
-		/** AT+CLIENT **/	
+  },	
+		/** AT+DEVNAME **/	
 	{
-    .string = AT CLIENT,
-		.size_string = sizeof(CLIENT) - 1,
+    .string = AT DEVNAME,
+		.size_string = sizeof(DEVNAME) - 1,
 #ifndef NO_HELP
-    .help_string = AT CLIENT "  : Get or Set the MQTT clientID",
+    .help_string = AT DEVNAME "  : Get or Set the MQTT clientID",
 #endif
     .get = at_client_get,
     .set = at_client_set,
     .run = at_return_error,
   },	
-	/** AT+UNAME **/	
+	/** AT+PROID **/	
 	{
-    .string = AT UNAME,
-		.size_string = sizeof(UNAME) - 1,
+    .string = AT PROID,
+		.size_string = sizeof(PROID) - 1,
 #ifndef NO_HELP
-    .help_string = AT UNAME "   : Get or Set the MQTT Username",
+    .help_string = AT PROID "   : Get or Set the MQTT Username",
 #endif
     .get = at_uname_get,
     .set = at_uname_set,
     .run = at_return_error,
   },
-	/** AT+PWD **/	
+	/** AT+AUTHINFO **/	
 	{
-    .string = AT PWD,
-		.size_string = sizeof(PWD) - 1,
+    .string = AT AUTHINFO,
+		.size_string = sizeof(AUTHINFO) - 1,
 #ifndef NO_HELP
-    .help_string = AT PWD "     : Get or Set the MQTT password",
+    .help_string = AT AUTHINFO "     : Get or Set the MQTT password",
 #endif
     .get = at_pwd_get,
     .set = at_pwd_set,
@@ -329,6 +342,17 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_tdc_set,
     .run = at_return_error,
   },
+		/** AT+STDC **/	
+	{
+    .string = AT STDC,
+		.size_string = sizeof(STDC) - 1,
+#ifndef NO_HELP
+    .help_string = AT STDC "     : Gets or sets the CH4 alarm transmission interval in s",
+#endif
+    .get = at_stdc_get,
+    .set = at_stdc_set,
+    .run = at_return_error,
+  },
 		/** AT+INTMOD **/	
 	{
     .string = AT INTMOD,
@@ -351,26 +375,15 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_apn_set,
     .run = at_return_error,
   },
-	/** AT+5VT **/	
+	/** AT+RELAY **/	
 	{
-    .string = AT _5VT,
-		.size_string = sizeof(_5VT) - 1,
+    .string = AT RELAY,
+		.size_string = sizeof(RELAY) - 1,
 #ifndef NO_HELP
-    .help_string = AT _5VT "     : Get or Set extend the time of 5V power",
+    .help_string = AT RELAY "     : Get or Set extend the time of 5V power",
 #endif
     .get = at_5vt_get,
     .set = at_5vt_set,
-    .run = at_return_error,
-  },
-			/** AT+PRO **/	
-	{
-    .string = AT PRO,
-		.size_string = sizeof(PRO) - 1,
-#ifndef NO_HELP
-    .help_string = AT PRO "     : Get or Set usage agreement (1:COAP,2:UDP,3:MQTT,4:TCP)",
-#endif
-    .get = at_pro_get,
-    .set = at_pro_set,
     .run = at_return_error,
   },
 			/** AT+CFM **/	
@@ -384,17 +397,6 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_cfm_set,
     .run = at_return_error,
   },
-			/** AT+CUM **/	
-	{
-    .string = AT CUM,
-		.size_string = sizeof(CUM) - 1,
-#ifndef NO_HELP
-    .help_string = AT CUM "     : Get or Set cache upload mechanism (0: Off 1: On)",
-#endif
-    .get = at_cum_get,
-    .set = at_cum_set,
-    .run = at_return_error,
-  },
 			/** AT+RXDL **/	
 	{
     .string = AT RXDL,
@@ -406,72 +408,29 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_rxdl_set,
     .run = at_return_error,
   },
-			/** AT+WEIGAP **/	
+			/** AT+LASTDATA **/	
 	{
-    .string = AT WEIGAP,
-		.size_string = sizeof(WEIGAP) - 1,
+    .string = AT LASTDATA,
+		.size_string = sizeof(LASTDATA) - 1,
 #ifndef NO_HELP
-    .help_string = AT WEIGAP "  : Get or Set the GapValue of weight",
-#endif
-    .get = at_weight_GapValue_get,
-    .set = at_weight_GapValue_set,
-    .run = at_return_error,
-  },
-			/** AT+WEIGRE **/	
-	{
-    .string = AT WEIGRE,
-		.size_string = sizeof(WEIGRE) - 1,
-#ifndef NO_HELP
-    .help_string = AT WEIGRE "  : Get weight or set weight to 0g",
-#endif
-    .get = at_weight_get,
-    .set = at_return_error,
-    .run = at_weight_reset,
-  },
-			/** AT+EXT **/	
-	{
-    .string = AT EXT,
-		.size_string = sizeof(EXT) - 1,
-#ifndef NO_HELP
-    .help_string = AT EXT "     : Get or Set Count value",
-#endif
-    .get = at_ext_get,
-    .set = at_ext_set,
-    .run = at_return_error,
-  },
-			/** AT+CDP **/	
-	{
-    .string = AT CDP,
-		.size_string = sizeof(CDP) - 1,
-#ifndef NO_HELP
-    .help_string = AT CDP "     : Read or Clear cached data",
-#endif
-    .get = at_return_error,
-    .set = at_cdp_set,
-    .run = at_cdp_run,
-  },
-	/** AT+FBAND **/	
-	{
-    .string = AT FBAND,
-		.size_string = sizeof(FBAND) - 1,
-#ifndef NO_HELP
-    .help_string = AT FBAND "   : Get or Set whether to automatically modify the frequency band",
-#endif
-    .get = at_fband_get,
-    .set = at_fband_set,
-    .run = at_return_error,
-  },
-			/** AT+LDATA **/	
-	{
-    .string = AT LDATA,
-		.size_string = sizeof(LDATA) - 1,
-#ifndef NO_HELP
-    .help_string = AT LDATA "   : Get the last upload data",
+    .help_string = AT LASTDATA "   : Get the last upload data",
 #endif
     .get = at_ldata_get,
     .set = at_return_error,
     .run = at_return_error,
   },
+	
+	{
+	  .string = AT CH4THR,
+    .size_string = sizeof(AT CH4THR) - 1,
+#ifndef NO_HELP
+    .help_string = "AT"AT CH4THR ":Get or Set alarm of CH4\r\n",
+#endif
+    .get = at_ch4alarm_get,
+    .set = at_ch4alarm_set,
+    .run = at_return_error,
+	},
+
 			/** AT+GETSENSORVALUE **/	
 	{
     .string = AT GETSENSORVALUE,
@@ -494,17 +453,6 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_dnscfg_set,
     .run = at_return_error,
   },
-				/** AT+DIS_CTL **/	
-	{
-    .string = AT DIS_CTL,
-		.size_string = sizeof(DIS_CTL) - 1,
-#ifndef NO_HELP
-    .help_string = AT DIS_CTL "  : Get or Set control MCU ",
-#endif
-    .get = at_disctl_get,
-    .set = at_disctl_set,
-    .run = at_return_error,
-  },
 				/** AT+CSQTIME **/	
 	{
     .string = AT CSQTIME,
@@ -514,6 +462,17 @@ static const struct ATCommand_s ATCommand[] =
 #endif
     .get = at_csqtime_get,
     .set = at_csqtime_set,
+    .run = at_return_error,
+  },
+				/** AT+TCUSTOMIZE **/	
+	{
+    .string = AT TCUSTOMIZE,
+		.size_string = sizeof(TCUSTOMIZE) - 1,
+#ifndef NO_HELP
+    .help_string = AT TCUSTOMIZE "  : Get or Set TDC & STDCk ",
+#endif
+    .get = at_tcus_get,
+    .set = at_tcus_set,
     .run = at_return_error,
   },
 };

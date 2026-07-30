@@ -1,5 +1,6 @@
 #include "sht31.h"
-
+extern float hum_value;
+extern float tem_value;
 void sht31Init(void)
 {
 	uint8_t SHT3X_Modecommand_Buffer[2]={0x20,0x32};
@@ -45,7 +46,7 @@ void sht31Data(void)
 	}
 
 	AD_code=(rxdata[0]<<8)+rxdata[1];
-	AD_code &=~0x0003;   //14bit
+//	AD_code &=~0x0003;   //14bit
 	tem=AD_code*175.0/(65536-1)-45.0;
 	if((tem<-40.0)||(tem>125.0))
 	{
@@ -54,9 +55,11 @@ void sht31Data(void)
 
   user_main_printf("Humidity =%.2f %%rh",hum);
 	user_main_printf("tem =%.2f C",tem);	
-
-	sensor.temSHT = (int)(tem*10);
-	sensor.humSHT = (int)(hum*10);
 	
+  hum_value=hum;
+  tem_value=tem;
+	sensor.temSHT = tem;
+	sensor.humSHT = hum;
+
 	sht31LowPower();
 }

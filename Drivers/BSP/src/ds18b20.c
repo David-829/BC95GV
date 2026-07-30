@@ -6,10 +6,7 @@ void DS18B20_delay(uint16_t time)
 
   while(time)
   {    
-    for (i = 0; i < 2; i++)
-    {
-      
-    }
+    for (i = 0; i < 4; i++);
     time--;
   }
 }
@@ -456,7 +453,7 @@ void DS18B20_SkipRom(uint8_t num)
 
 float DS18B20_GetTemp_SkipRom (uint8_t num)
 {
-        uint8_t tpmsb, tplsb;
+	uint8_t tpmsb, tplsb;
 	short s_tem;
 	float f_tem;
 	
@@ -472,7 +469,7 @@ float DS18B20_GetTemp_SkipRom (uint8_t num)
 	tplsb = DS18B20_ReadByte(num);                 
 	tpmsb = DS18B20_ReadByte(num); 
 	
-	if((tpmsb==5)&&(tplsb==80))     //1360= 00000101 01010000,tpmsb=00000101=5,tplsb=01010000=80;
+	if((tpmsb==5)&&(tplsb==80))     //1360= 00000101 01010000,tpmsb=00000101=5,tplsb=01010000=80;  
 	{
 		DS18B20_SkipRom(num);
 		DS18B20_WriteByte(0X44,num);                                
@@ -489,14 +486,11 @@ float DS18B20_GetTemp_SkipRom (uint8_t num)
 	s_tem = tpmsb<<8;
 	s_tem = s_tem | tplsb;
 	
-        if( s_tem < 0 )                
-                f_tem = (~s_tem+1) * -0.0625;        
-        else
-                f_tem = s_tem * 0.0625;
-        
+	if( s_tem < 0 )                
+			f_tem = (~s_tem+1) * -0.0625;        
+	else
+			f_tem = s_tem * 0.0625;
 	
-		user_main_printf("DS18B20(%d) temp is %.2f ",num,f_tem);
-
-	
+	user_main_printf("DS18B20(%d) temp is %.2f ",num,f_tem);
 	return f_tem;         
 }
