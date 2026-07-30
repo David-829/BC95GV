@@ -1117,7 +1117,7 @@ case _AT_COAP_URI_95GV:
 			
 /***************************************************MQTT******************************************************************************/		
 case _AT_MQTT_Config:
-			if(strstr((char*)user.add,"NULL") != NULL || strstr((char*)user.client,"NULL") != NULL || strstr((char*)user.pubtopic,"NULL") != NULL )
+			if(strstr((char*)user.add,"NULL") != NULL || strstr((char*)user.client,"NULL") != NULL || strstr((char*)user.pubtopic,"NULL") != NULL)
 			{
 				*task=_AT_UPLOAD_END;
 				user_main_printf("MQTT parameter configuration error");
@@ -1410,7 +1410,6 @@ case _AT_UPLOAD_END:
 			memset((char*)nb.usart.data,0,sizeof(nb.usart.data));
 			nb.uplink_flag = no_status;
 		 downlink_twice_flags=0;
-      config_Set();	
 			break;
 
 case _AT_UPLOAD_SUCC:

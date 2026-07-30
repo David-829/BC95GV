@@ -37,7 +37,7 @@
  * @retval None
  */
 
-#define AT_VERSION_STRING 	"v1.2.3"
+#define AT_VERSION_STRING 	"v1.3.4"
 #define stack 							"D-BC95-003"
 
 #define COAP_PRO  0x01
@@ -79,20 +79,19 @@ typedef struct
 	uint16_t 		tr_count;		
 	uint8_t			tr_flag;
 	uint8_t     nband_flag;
-	uint8_t			count_seq;
+	uint8_t			sht_seq;
 	uint8_t			sht_noud;
     uint8_t         csq_time;	
 	USART				usart;
-	uint8_t			debug_flags;
 }SYSTEM;
 
 typedef struct
 {
 	uint8_t  deui[16];
 	uint8_t  add[70];
-	uint8_t  add_ip[25];
+	uint8_t  add_ip[45];
 	uint8_t  dns_add[16];
-	uint8_t  apn[21];
+	uint8_t  apn[25];
 	uint8_t  uri[128];
 	uint8_t  client[41];
 	uint8_t  uname[41];
@@ -103,20 +102,17 @@ typedef struct
 
 typedef struct
 {
+	uint8_t  	exit_state;
 	uint8_t  	singal;
+	uint32_t 	exit_count;
 	uint32_t 	time_stamp;
+	int 			temDs18b20_1;
+	int 			humSHT;
+	int 			temSHT;
 	uint16_t 	batteryLevel_mV;
+	uint16_t 	adc0;
 	char*  		data;	
 	uint16_t  data_len;
-	uint32_t count_times;
-	uint32_t last_open_time;
-	bool alarm_status;
-	bool level_status;		
-	uint8_t calculate_flag;	
-//	uint8_t rec_level_status;	
-//	uint32_t rec_count_times;	
-//	uint8_t rec_calculate_flag;	
-//	uint32_t rec_last_open_time;	
 }SENSOR;
 
 
@@ -133,6 +129,7 @@ void reboot_information_print(void);
 void EX_GPIO_Init(uint8_t state);
 void led_on(uint16_t time);
 void watch_SHT(void);
+uint8_t i2c_device_detection(void);
 
 void txPayLoadDeal(SENSOR* Sensor);
 void txPayLoadDeal2(SENSOR* Sensor);
@@ -142,13 +139,12 @@ uint16_t string_touint(void);
 void StrToHex(char *pbDest, char *pszSrc, int nLen);
 int countchar(char *str,char a);
 void new_firmware_update(void);
-void BSP_sensor_Read( SENSOR *sensor);
 
 void shtDataINIT(void);
-void Data1Write(void);
+void shtDataWrite(void);
 uint8_t is_ipv4_addr(char *ip);
 char* Int2String(int num,char *str);
-void Data1Print(void);
-void Data1Clear(void);
+void shtDataPrint(void);
+void shtDataClear(void);
 #endif 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

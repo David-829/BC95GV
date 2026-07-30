@@ -7,14 +7,10 @@ static uint32_t coap_parameters[32]={0};
 static uint32_t mqtt_parameters_basic[32]={0};
 static uint32_t mqtt_parameters_topic[32]={0};
 static uint8_t  noud_flags = 0;
-uint32_t csq_time=0;
+int8_t SHT31tempMIN,SHT31tempMAX;
+uint8_t SHT31humMIN,SHT31humMAX;
 uint8_t getsensorvalue_flag=0;
-uint8_t trigger_mode,calc_flag;
-extern uint32_t count_time;
-extern uint32_t current_door_open_time,door_open_duration;
-extern uint8_t keep_status;
-extern uint16_t keep_time;
-extern uint16_t keep_count;
+uint32_t csq_time=0;
 ATEerror_t ATInsPro(char* atdata)
 {
 	uint8_t i = 0;
@@ -90,7 +86,7 @@ ATEerror_t at_model_get(const char *param)
 {
 	if(keep)
 		printf(AT MODEL"=");
-	printf("CPN01,%s\r\n",AT_VERSION_STRING);
+	printf("N95S31,%s\r\n",AT_VERSION_STRING);
 	return AT_OK;
 }
 
@@ -503,7 +499,7 @@ ATEerror_t at_rxdl_get(const char *param)
 /************** 			AT+CDP		**************/
 ATEerror_t at_cdp_run(const char *param)
 {
-	Data1Print();
+	shtDataPrint();
 	return AT_OK;
 }
 
@@ -515,7 +511,7 @@ ATEerror_t at_cdp_set(const char *param)
 	{
 		return AT_PARAM_ERROR;
 	}
-	Data1Clear();
+	shtDataClear();
 	return AT_OK;
 }
 
@@ -561,19 +557,19 @@ ATEerror_t at_noud_set(const char *param)
 	noud_flags=1;
 	return AT_OK;
 }
-/************** 			AT+SETCNT		**************/
-ATEerror_t at_setcnt_get(const char *param)
+/************** 			AT+EXT		**************/
+ATEerror_t at_ext_get(const char *param)
 {
 	if(keep)
-		printf(AT SETCNT"=");
-	printf("%d\r\n",count_time);
+		printf(AT EXT"=");
+	printf("%d\r\n",sensor.exit_count);
   return AT_OK;
 }
 
-ATEerror_t at_setcnt_set(const char *param)
+ATEerror_t at_ext_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	count_time = atoi((param+(pos-param)+1));
+	sensor.exit_count = atoi((param+(pos-param)+1));
 	return AT_OK;
 }
 
@@ -633,7 +629,7 @@ ATEerror_t at_dnscfg_set(const char *param)
 ATEerror_t at_apn_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >20)
+	if(strlen(param) - (pos-param)-1 >24)
 	{
 		return AT_PARAM_ERROR;
 	}
@@ -647,6 +643,86 @@ ATEerror_t at_apn_get(const char *param)
 		printf(AT APN"=");
 	printf("%s\r\n",user.apn);
 	return AT_OK;
+}
+
+/************** 			AT+SHT31ALARM		**************/
+ATEerror_t at_sht3xtempalarm_set(const char *param)
+{
+ int8_t shtempMin_temp,shtempMAX_temp;
+ char str[10]={0};
+ char* pos = strchr(param,'=');
+ 
+ if(strchr(param,',')==NULL)
+ {
+ return AT_PARAM_ERROR; 
+ }
+ 
+ shtempMAX_temp =  atoi(param+(strchr(pos,',')-param)+1);
+ 
+ memcpy(str,param+(strchr(pos,'=')-param+1),strchr(pos,',')-pos);
+ shtempMin_temp = atoi(str);
+ 
+ if((shtempMin_temp<-40)||(shtempMin_temp>125)||(shtempMAX_temp<-40)||(shtempMAX_temp>125))
+ {
+  printf("SHTTEMP must be -40 to 125\r\n");
+  //printf("%d,%d\r\n",shtempMin_temp,shtempMAX_temp);
+  return AT_PARAM_ERROR;   
+ }
+ else
+ {
+  SHT31tempMIN=shtempMin_temp;
+  SHT31tempMAX=shtempMAX_temp;
+ // printf("%d,%d\r\n",shtempMin_temp,shtempMAX_temp);
+ }
+ return AT_OK;  
+}
+
+
+ATEerror_t at_sht3xtempalarm_get(const char *param)
+{
+	if(keep)
+		printf(AT SHTEMP"=");
+	printf("%d,%d\r\n",SHT31tempMIN,SHT31tempMAX);
+	
+	return AT_OK;	
+}
+
+ATEerror_t at_sht3xhumalarm_set(const char *param)
+{
+	uint8_t shthumMin_temp,shthumMAX_temp;
+	char str[10]={0};
+ char* pos = strchr(param,'=');
+ 
+ if(strchr(param,',')==NULL)
+ {
+ return AT_PARAM_ERROR; 
+ }
+  shthumMAX_temp =  atoi(param+(strchr(pos,',')-param)+1);
+ 
+ memcpy(str,param+(strchr(pos,'=')-param+1),strchr(pos,',')-pos);
+ shthumMin_temp = atoi(str);
+ 
+	if((shthumMin_temp>100)||(shthumMAX_temp>100)||(shthumMAX_temp<0)||(shthumMin_temp<0))
+	{
+		printf("SHHUM must be 0 to 100\r\n");
+		return AT_PARAM_ERROR;    
+	}
+	else
+	{
+		SHT31humMIN=shthumMin_temp;
+		SHT31humMAX=shthumMAX_temp;		
+	}
+	
+	return AT_OK;		
+}
+
+ATEerror_t at_sht3xhumalarm_get(const char *param)
+{
+	if(keep)
+		printf(AT SHHUM"=");
+	printf("%d,%d\r\n",SHT31humMIN,SHT31humMAX);
+	
+	return AT_OK;	
 }
 
 /************** 			AT+GETSENSORVALUE		 **************/
@@ -671,126 +747,6 @@ ATEerror_t at_getsensorvalue_set(const char *param)
 	}	
   return AT_OK;
 }
-
-/************** 			AT+DEBUG		**************/
-ATEerror_t at_debug_get(const char *param)
-{
-	if(keep)
-		printf(AT DEBUG"=");
-	printf("%d\r\n",sys.debug_flags);
-	return AT_OK;
-}
-
-ATEerror_t at_debug_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	if(pos[1]== '0' || pos[1]== '1')
-	{
-		uint8_t noud = atoi((param+(pos-param)+1));
-		sys.debug_flags = noud;
-	}
-	else
-		return AT_PARAM_ERROR;
-	
-	return AT_OK;
-}
-
-/************** 			AT+TTRIG		**************/
-ATEerror_t at_ttrig_set(const char *param)
-{
- int32_t shtempMin_temp,shtempMAX_temp;
- char str[10]={0};
- char* pos = strchr(param,'=');
- 
- if(strchr(param,',')==NULL)
- {
- return AT_PARAM_ERROR; 
- }
- 
- shtempMAX_temp =  atoi(param+(strchr(pos,',')-param)+1);
- 
- memcpy(str,param+(strchr(pos,'=')-param+1),strchr(pos,',')-pos);
- shtempMin_temp = atoi(str);
- 
- if((shtempMin_temp<0)||(shtempMin_temp>1)||(shtempMAX_temp>65535))
- {
-  printf("The first set value cannot be greater than 1, the second cannot be greater than 65535\r\n");
-  return AT_PARAM_ERROR;   
- }
- else
- {
-  keep_status=shtempMin_temp;
-  keep_time=shtempMAX_temp;
-	keep_count = keep_time/10;
- }
- return AT_OK;  
-}
-
-
-ATEerror_t at_ttrig_get(const char *param)
-{
-	if(keep)
-		printf(AT TTRIG"=");
-	printf("%d,%d\r\n",keep_status,keep_time);
-	
-	return AT_OK;	
-}
-
-/************** 			AT+TTRMOD		**************/
-ATEerror_t at_triggermode_get(const char *param)
-{
-	if(keep)
-		printf(AT TTRMOD"=");
-	printf("%d\r\n",trigger_mode);
-	return AT_OK;
-}
-
-ATEerror_t at_triggermode_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	if(pos[1]== '0' || pos[1]== '1')
-	{
-		uint8_t noud = atoi((param+(pos-param)+1));
-		trigger_mode = noud;	
-	}
-	else
-		return AT_PARAM_ERROR;
-	
-	return AT_OK;
-}
-
-/************** 			AT+CALCFLAG		**************/
-ATEerror_t at_calculate_get(const char *param)
-{
-	if(keep)
-		printf(AT CALCFLAG"=");
-	printf("%d\r\n",calc_flag);
-	return AT_OK;
-}
-
-ATEerror_t at_calculate_set(const char *param)
-{
-	 uint8_t calc_temp;
-	char* pos = strchr(param,'=');
-  calc_temp = atoi((param+(pos-param)+1));
-		
-	if(calc_temp <= 63)
-		calc_flag=calc_temp;
-	else
-		return AT_PARAM_ERROR;
-	return AT_OK;
-}
-
-/************** 			AT+CLRC		**************/
-ATEerror_t at_clrc_run(const char *param)
-{
-  current_door_open_time=0;
-  door_open_duration=0;	
-	
-	printf("Clear current door open count\r\n");
-	return AT_OK;
-}
-
 /************** 			AT+CSQTIME		 **************/
 ATEerror_t at_csqtime_get(const char *param)
 {
@@ -811,6 +767,8 @@ ATEerror_t at_csqtime_set(const char *param)
 	sys.csq_time = tdc;
   return AT_OK;
 }
+
+
 /************** 		Other		 **************/
 char *rtrim(char* str)
 {
@@ -841,12 +799,11 @@ void config_Set(void)
 	general_parameters[2]=sys.mod<<24    | sys.tdc;
 	general_parameters[3]=sys.inmod<<24  | sys.protocol<<16 | sys.cfm<<8 	| sys.nband_flag;
 	general_parameters[4]=sys.rxdl<<16   | sys.power_time;
-  general_parameters[5]=sys.tr_time<<16 | noud_flags<<8 | sys.sht_noud;
-	general_parameters[6]=count_time;
-	general_parameters[23]=keep_time <<16 |trigger_mode <<8| keep_status;
-	general_parameters[24]=sys.csq_time <<8| calc_flag;	
-//	general_parameters[11]=(SHT31tempMAX&0xff)<<24 | (SHT31tempMIN&0xff) <<16 	| SHT31humMAX<<8 | SHT31humMIN;
-
+    general_parameters[5]=sys.tr_time<<16 | noud_flags<<8 | sys.sht_noud;
+	general_parameters[6]=sensor.exit_count;
+	general_parameters[11]=(SHT31tempMAX&0xff)<<24 | (SHT31tempMIN&0xff) <<16 	| SHT31humMAX<<8 | SHT31humMIN;
+	general_parameters[12]=sys.csq_time;
+	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.deui);i=i+4,j++)
 			general_parameters[7+j]=user.deui[i+0]<<24 | user.deui[i+1]<<16 | user.deui[i+2]<<8 | user.deui[i+3];
 	
@@ -854,7 +811,7 @@ void config_Set(void)
 			general_parameters[13+j]=user.apn[i+0]<<24 | user.apn[i+1]<<16 | user.apn[i+2]<<8 | user.apn[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.dns_add);i=i+4,j++)
-			general_parameters[18+j]=user.dns_add[i+0]<<24 | user.dns_add[i+1]<<16 | user.dns_add[i+2]<<8 | user.dns_add[i+3];
+			general_parameters[19+j]=user.dns_add[i+0]<<24 | user.dns_add[i+1]<<16 | user.dns_add[i+2]<<8 | user.dns_add[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.add);i=i+4,j++)
 			servaddr_parameters[0+j]=user.add[i+0]<<24 | user.add[i+1]<<16 | user.add[i+2]<<8 | user.add[i+3];
@@ -931,29 +888,22 @@ void config_Get(void)
 	sys.rxdl       = FLASH_read(add+16)>>16& 0x0000FFFF;
 	
 	
-	count_time = FLASH_read(add+24);
+	sensor.exit_count = FLASH_read(add+24);
 	
-//	SHT31tempMAX = FLASH_read(add+44)>>24 & 0x000000FF;
-//	
-//	SHT31tempMIN = FLASH_read(add+44)>>16  & 0x000000FF;
-//	
-//	SHT31humMAX = FLASH_read(add+44)>>8 & 0x000000FF;	
-//	
-//	SHT31humMIN = FLASH_read(add+44) & 0x000000FF;	
+	SHT31tempMAX = FLASH_read(add+44)>>24 & 0x000000FF;
 	
-	keep_time = FLASH_read(add+92)>>16  & 0x000000FF;
-	keep_count = keep_time/10;
+	SHT31tempMIN = FLASH_read(add+44)>>16  & 0x000000FF;
 	
-	keep_status = FLASH_read(add+92) & 0x000000FF;	
-
-	trigger_mode = FLASH_read(add+92)>>8 & 0x000000FF;	
-
-	calc_flag = FLASH_read(add+96) & 0x000000FF;	
+	SHT31humMAX = FLASH_read(add+44)>>8 & 0x000000FF;	
 	
+	SHT31humMIN = FLASH_read(add+44) & 0x000000FF;	
+	
+		
 	sys.tr_time = (FLASH_read(add+20))>>16&0xFFFF;
 	if(sys.tr_time == 0)
 		sys.tr_time = 900;
 	sys.tr_count = sys.tr_time/10;
+
 	noud_flags=FLASH_read(add+20)>>8&0xFF;
 	
 	sys.sht_noud=FLASH_read(add+20)&0xFF;
@@ -963,8 +913,8 @@ void config_Get(void)
 	sys.nband_flag = FLASH_read(add+12) &0xFF;
 	if(sys.nband_flag!='0' && sys.nband_flag!='1')
 		sys.nband_flag = '1';
-		
-  sys.csq_time = FLASH_read(add+96)>>8 &0xFF;	
+	
+  sys.csq_time = FLASH_read(add+48) &0xFF;	
 	if(sys.csq_time==0)
 		sys.csq_time =5;	
 	
@@ -983,7 +933,7 @@ void config_Get(void)
 	}
 	
 	add = FLASH_USER_START_ADDR_CONFIG + 0x04*13;
-	for(uint8_t i=0,j=0;i<5;i++,j=j+4)
+	for(uint8_t i=0,j=0;i<6;i++,j=j+4)
 	{
 		uint32_t temp  = FLASH_read(add+i*4);
 		user.apn[j] 	 = (temp>>24) & 0x000000FF;
@@ -996,7 +946,7 @@ void config_Get(void)
 		sprintf((char*)user.apn, "%s", "NULL");
 	}
 	
-		add = FLASH_USER_START_ADDR_CONFIG + 0x04*18;
+		add = FLASH_USER_START_ADDR_CONFIG + 0x04*19;
 	for(uint8_t i=0,j=0;i<4;i++,j=j+4)
 	{
 		uint32_t temp  = FLASH_read(add+i*4);

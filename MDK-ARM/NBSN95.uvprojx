@@ -530,6 +530,21 @@
               <FileType>1</FileType>
               <FilePath>..\Drivers\BSP\src\time_server.c</FilePath>
             </File>
+            <File>
+              <FileName>sht20.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\sht20.c</FilePath>
+            </File>
+            <File>
+              <FileName>sht31.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\sht31.c</FilePath>
+            </File>
+            <File>
+              <FileName>ds18b20.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Drivers\BSP\src\ds18b20.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

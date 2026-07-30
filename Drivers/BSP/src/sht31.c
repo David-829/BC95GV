@@ -47,7 +47,7 @@ void sht31Data(void)
 	}
 
 	AD_code=(rxdata[0]<<8)+rxdata[1];
-	AD_code &=~0x0003;   //14bit
+//	AD_code &=~0x0003;   //14bit
 	tem=AD_code*175.0/(65536-1)-45.0;
 	if((tem<-40.0)||(tem>125.0))
 	{
@@ -59,12 +59,12 @@ void sht31Data(void)
 	
   hum_value=hum;
   tem_value=tem;
-	sensor.temSHT = (tem>=0.0)?(int)(tem*10):((int)(tem*10*-1))|0xF000;
+	sensor.temSHT = (int)(tem*10);
 	sensor.humSHT = (int)(hum*10);
  		if(sys.tr_flag==1)
 	{
-	hum_store=(rxdata[3]<<8)|rxdata[4];
-	tem_store=(rxdata[0]<<8)|rxdata[1];
-	}	
+	hum_store=(int)(hum*10);
+	tem_store=(int)(tem*10);
+	}
 	sht31LowPower();
 }
