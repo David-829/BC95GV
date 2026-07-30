@@ -32,7 +32,7 @@ typedef enum
  * @retval None
  */
 
-#define NB_RX_SIZE  512 										    /* NB Serial port receive buffer size  */
+#define NB_RX_SIZE  512  										    /* NB Serial port receive buffer size  */
 
 #define NEWLINE   	"\n"  										  /* Line break */
 
@@ -46,7 +46,7 @@ typedef enum
 
 #define CGATT				"+CGATT"										/* Connect to the network*/
 #define CFUN				"+CFUN"											/* Set the UE function */
-#define CFUNOFF				"+CFUN"											/* Set the UE function */
+#define CFUNOFF			"+CFUN"											/* Set the UE function */
 #define NCONFIG 		"+NCONFIG"									/* Configure UE Behaviour */
 #define CEREG				"+CEREG"										/* Query whether the network has been activated. */
 #define NSONMI			"+NSONMI"										/* Disable indication messages unsolicited result code. */
@@ -166,6 +166,8 @@ typedef struct
 	uint8_t  	uplink_flag;								 //Send flag 
 	uint8_t   dns_flag;										 //DNS flag 
 	uint8_t  	recieve_flag;				 				 //Serial reception completion flag
+	uint8_t		recieve_ack_flag;
+	uint8_t   resend_count;
 	uint8_t		imsi[20];						 				 //IMSI number
 	uint8_t		imei[20];						 				 //IMEI number
 	USART			usart;
@@ -225,6 +227,7 @@ NB_TaskStatus nb_cfunoff_run(const char* param);
 NB_TaskStatus nb_cfunoff_set(const char* param);
 NB_TaskStatus nb_cfunoff_get(const char* param);
 NB_TaskStatus nb_nconfig_run(const char* param);
+
 NB_TaskStatus nb_nband_run(const char* param);
 NB_TaskStatus nb_nband_set(const char* param);
 NB_TaskStatus nb_nband_get(const char* param);
@@ -499,7 +502,7 @@ static struct NBTASK NBTask[] =
 		.set						= nb_null_run,
 		.get						= nb_cgmm_get,
 		.nb_cmd_status  = NB_IDIE,
-  },	
+  },
 /**************** CCLK	****************/
 	{		
     .ATSendStr 			= AT CCLK "?" NEWLINE,

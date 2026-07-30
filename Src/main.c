@@ -21,6 +21,7 @@
 #include "main.h"
 #include "adc.h"
 #include "dma.h"
+#include "i2c.h"
 #include "iwdg.h"
 #include "usart.h"
 #include "rtc.h"
@@ -63,31 +64,46 @@ static uint8_t  rxbuf = 0;
 static uint16_t rxlen = 0;
 static uint8_t  rxDATA[300]={0};
 static uint8_t  uart2_recieve_flag = 0;
-
-static uint8_t rxbuf_lp;
+bool door_interrupt_status[2],door_wakeup_status[2];
+static uint8_t rxbuf_lp[5] = {0};
 static uint8_t lpuart_recieve_flag = 0;
-
-uint8_t rxbuf_u1 = 0; 	//usart1
-uint8_t rxDATA_u1[100]={0};
-uint8_t rxlen_u1 = 0;
 extern uint8_t tcp_flags;
 extern uint8_t getsensorvalue_flag;
 static uint8_t pwd_time_count = 0;			//Password time count times
-
+bool DoorOpenoneDurationTimer = 0;
+bool DoorOpentwoDurationTimer = 0;
+static uint8_t DoorOpenoneDurationTimer_time_count = 0;
+static uint8_t DoorOpentwoDurationTimer_time_count = 0;
+bool DoorOpenoneKeepTimer = 0;
+bool DoorOpentwoKeepTimer = 0;
+bool TDC_clear_count_flag=0;
 static uint16_t dns_time_count = 0;			//DNS time count times
 
 static uint8_t task_num = _AT_IDLE;			//NB task directory
-
 static uint8_t error_num = 0;				    //Error count
-
-static uint8_t uplink_time_num = 0;
-extern uint8_t alarm_flags;
 extern uint8_t dns_id_flags;
 extern uint8_t 	bc35tobc95_flags;
-extern bool phcal_flag;
+extern uint8_t 	rf_flags;
 static uint8_t dns_reset_num;
-extern uint16_t GPIO_PIN_FLAGS_EN;
-extern uint16_t GPIO_PIN_FLAGS_DIS;
+static uint8_t uplink_time_num = 0;
+uint16_t alarm_time_cnt=0;
+uint32_t current_door_open_time[2],door_open_duration[2];
+uint8_t keep_status[2];
+uint16_t keep_time[2];
+uint16_t keep_count[2];
+uint32_t door_times[2];
+uint8_t door_keep_status[2],keep_time_over_status[2];//AT+TTRIG
+uint8_t door_keep_timer_start[2];
+uint8_t DoorOpenALARMTimer;
+extern uint8_t coun_flagss;
+extern uint8_t door_record_status;
+extern uint8_t exit_switch;
+extern uint8_t count_mode;
+extern uint8_t trrig_channel;
+extern uint8_t alarm_time;
+bool door_alarm_flag[2],door_alarm_status[2];
+bool add_alarm_bit_to_buff[2];
+bool alarm_open_close_status=0;
 uint8_t join_network_num = 0;				  
 uint8_t join_network_flag = 0;	
 uint8_t join_network_time = 0;
@@ -98,7 +114,6 @@ uint8_t join_network_timer = 0;
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
 static void USERTASK(void);
-
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -133,32 +148,35 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
-  MX_GPIO_Init(); 
-	MX_DMA_Init();
+  MX_GPIO_Init();
+  MX_DMA_Init();
   MX_USART2_UART_Init();
   MX_LPUART1_UART_Init();
+
+  EX_GPIO_Init(1);
+#ifndef ST_DEBUG
   MX_IWDG_Init();
-  MX_RTC_Init();
-  MX_ADC_Init(); 
-  MX_USART1_UART_Init();
-#if NSPH01	
-  MX_USART5_UART_Init();
 #endif
+  MX_RTC_Init();
+  MX_ADC_Init();
   /* USER CODE BEGIN 2 */
 	new_firmware_update();
 	config_Get();
-	nbDataINIT();
+	shtDataINIT();
 	reboot_information_print();
 	product_information_print();
-	sensor_connect_detection();
 	led_on(1000);
 	HAL_Delay(3000);
 	HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
-	HAL_UART_Receive_IT(&hlpuart1,(uint8_t*)&rxbuf_lp,RXSIZE);
+	HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);
 	My_UARTEx_StopModeWakeUp(&huart2);				//Enable serial port wake up
 	My_UARTEx_StopModeWakeUp(&hlpuart1);			//Enable serial port wake up
+	  if(check_sensor()==1)
+	{	
+		user_main_printf("\n\rDoor sensor Detected\r\n");
+	}
   /* USER CODE END 2 */
-
+	
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 #ifdef NBIOT
@@ -202,36 +220,251 @@ int main(void)
 		NVIC_SystemReset();	
 		dns_reset_num=0;
 		}
-		if(nb.recieve_flag == NB_RECIEVE && nb.uplink_flag == send&&  tcp_flags==0)
+		if(nb.recieve_flag == NB_RECIEVE && nb.uplink_flag == send&&  tcp_flags==0&&rf_flags==0)
 		{
 			task_num = _AT_URI;
 			nb.recieve_flag = NB_IDIE;
 		}
 		if(getsensorvalue_flag == 1 && nb.uplink_flag == no_status)
 		{
+			BSP_sensor_Read(&sensor);
+			if(rf_flags==1)
+			task_num = _AT_NRB2;	
+			else
 			task_num = _AT_CSQ;
 			nb.uplink_flag = send;
-			NBTASK(&task_num);
+//			NBTASK(&task_num);
 			getsensorvalue_flag = 0;
 		}
-		if(alarm_flags==1 && nb.uplink_flag == no_status)
-	{	
-					task_num = _AT_CSQ;
-					nb.uplink_flag = send;
-				  alarm_flags=0;	
-	}
-#if NSPH01			
-			if(phcal_flag == true)
+
+			if(keep_time_over_status[0]==1)
 			{
-			phcal_flag = false;
-			HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
-	    HAL_IWDG_Refresh(&hiwdg);
-			HAL_Delay(2000);
-	    HAL_IWDG_Refresh(&hiwdg);
-			PH_Calibration(sys.phcal);	
-			HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);	
+        if(door_keep_status[0]==((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01)) 		
+				{
+	      	if(nb.uplink_flag == no_status)
+		      {
+						BSP_sensor_Read(&sensor);
+            add_alarm_bit_to_buff[0]=1;		
+					 if(alarm_time!=0)
+						{						
+							door_alarm_status[0]=door_keep_status[0];
+							door_alarm_flag[0]=1; 
+              DoorOpenALARMTimer=1;		
+		          alarm_time_cnt=alarm_time*6;							
+						}							
+			     if(rf_flags==1)
+		        	task_num = _AT_NRB2;	
+		      	else
+		          	task_num = _AT_CSQ;
+            nb.uplink_flag = send;						
+		      }
+				}
+			  keep_time_over_status[0]=0;
+				keep_count[0] = keep_time[0]/10;	
 			}
-#endif
+
+			if((keep_time_over_status[1]==1)&&(trrig_channel==2))
+			{
+        if(door_keep_status[1]==((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_15)))&0x01)) 		
+				{
+	      	if(nb.uplink_flag == no_status)
+		      {
+						BSP_sensor_Read(&sensor);
+            add_alarm_bit_to_buff[1]=1;		
+					 if(alarm_time!=0)
+						{						
+							door_alarm_status[1]=door_keep_status[1];
+							door_alarm_flag[1]=1; 
+              DoorOpenALARMTimer=1;		
+		          alarm_time_cnt=alarm_time*6;						
+						}							
+			    if(rf_flags==1)
+		       	task_num = _AT_NRB2;	
+		     	else
+		      	task_num = _AT_CSQ;
+            nb.uplink_flag = send;						
+		      }
+				}
+			  keep_time_over_status[1]=0;
+				keep_count[1] = keep_time[1]/10;	
+			}
+
+			if((alarm_open_close_status==1)&&(nb.uplink_flag == no_status))
+			{
+				BSP_sensor_Read(&sensor);
+			if(rf_flags==1)
+			task_num = _AT_NRB2;	
+			else
+			task_num = _AT_CSQ;
+        nb.uplink_flag = send;				
+				alarm_open_close_status=0;
+				alarm_time_cnt=alarm_time*6;		
+			}
+			
+		if(door_interrupt_status[0]==1)
+			{
+				if(door_alarm_flag[0]==1)
+				{
+					if((door_alarm_status[0]!=((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01)))
+					{			
+						door_alarm_flag[0]=0;
+						add_alarm_bit_to_buff[0]=0;	
+            if((add_alarm_bit_to_buff[0]==0)&&(add_alarm_bit_to_buff[1]==0))
+						{								
+							DoorOpenALARMTimer=0; 
+							alarm_time_cnt=0;
+						}
+					}	
+				}						
+				door_interrupt_status[0]=0;
+				DoorOpenoneDurationTimer=0;
+				DoorOpenoneKeepTimer=0; 				
+				
+        if(((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01)==0x01) 		
+				{
+          current_door_open_time[0]=0;	
+          door_keep_timer_start[0]=0;						
+				  DoorOpenoneDurationTimer=1; 
+
+						door_times[0]++;						
+						if(door_times[0]>0xFFFFFF)
+						{
+							door_times[0]=door_times[0]-0xFFFFFF;		
+						}
+						if(sys.debug_flags==1)
+						{		
+              if(coun_flagss==1)
+  					 {							
+							user_main_printf("door1_times:%d\r\n",door_times[0]);
+						 }
+						}
+						
+          if(keep_status[0]==1 && keep_time[0]>0)
+          {
+            door_keep_status[0]=(~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01;
+						door_alarm_flag[0]=door_keep_status[0];
+						door_keep_timer_start[0]=1;
+						DoorOpenoneKeepTimer=1; 
+          }  
+				}
+				else
+				{
+           door_open_duration[0]=current_door_open_time[0];
+					
+           if(door_open_duration[0]>0xFFFFFF)
+					 {
+						door_open_duration[0]=door_open_duration[0]-0xFFFFFF; 
+					 }  
+ 
+           door_keep_timer_start[0]=0;
+					 
+           if(keep_status[0]==0 && keep_time[0]>0)
+           {
+             door_keep_status[0]=(~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_14)))&0x01;
+						 door_alarm_flag[0]=door_keep_status[0];
+             door_keep_timer_start[0]=1;	
+						 DoorOpenoneKeepTimer=1; 					 
+           }					
+				}
+			}	
+
+		if((door_interrupt_status[1]==1)&&(trrig_channel==2))
+			{
+				if(door_alarm_flag[1]==1)
+				{
+					if((door_alarm_status[1]!=((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_15)))&0x01)))
+					{			
+						door_alarm_flag[1]=0;
+						add_alarm_bit_to_buff[1]=0;	
+            if((add_alarm_bit_to_buff[0]==0)&&(add_alarm_bit_to_buff[1]==0))
+						{								
+							DoorOpenALARMTimer=0; 
+							alarm_time_cnt=0;
+						}
+					}	
+				}						
+				door_interrupt_status[1]=0;
+				DoorOpentwoDurationTimer=0;
+				DoorOpentwoKeepTimer=0; 				
+				
+        if(((~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_15)))&0x01)==0x01) 		
+				{
+          current_door_open_time[1]=0;	
+          door_keep_timer_start[1]=0;						
+				  DoorOpentwoDurationTimer=1; 
+
+						door_times[1]++;						
+						if(door_times[1]>0xFFFFFF)
+						{
+							door_times[1]=door_times[1]-0xFFFFFF;		
+						}
+						if(sys.debug_flags==1)
+						{		
+              if(coun_flagss==1)
+  					 {							
+							user_main_printf("door2_times:%d\r\n",door_times[1]);
+						 }
+						}
+						
+          if(keep_status[1]==1 && keep_time[1]>0)
+          {
+            door_keep_status[1]=(~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_15)))&0x01;
+						door_alarm_flag[1]=door_keep_status[1];
+						door_keep_timer_start[1]=1;
+						DoorOpentwoKeepTimer=1; 
+          }  
+				}
+				else
+				{
+           door_open_duration[1]=current_door_open_time[1];
+					
+           if(door_open_duration[1]>0xFFFFFF)
+					 {
+						door_open_duration[1]=door_open_duration[1]-0xFFFFFF; 
+					 }  
+ 
+           door_keep_timer_start[1]=0;
+					 
+           if(keep_status[1]==0 && keep_time[1]>0)
+           {
+             door_keep_status[1]=(~(HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_15)))&0x01;
+						 door_alarm_flag[1]=door_keep_status[1];
+             door_keep_timer_start[1]=1;	
+						 DoorOpentwoKeepTimer=1; 					 
+           }					
+				}
+			}
+
+		 if(exit_switch==0)
+			{
+				if(door_wakeup_status[0]==1 && door_keep_timer_start[0]==0)
+				{
+	      	if(nb.uplink_flag == no_status)
+		      {	
+					BSP_sensor_Read(&sensor); 						
+			     if(rf_flags==1)
+			        task_num = _AT_NRB2;	
+			     else
+			         task_num = _AT_CSQ;	
+						nb.uplink_flag = send;
+						door_wakeup_status[0]=0;
+					}					
+				}
+				
+				if((door_wakeup_status[1]==1 && door_keep_timer_start[1]==0)&&(trrig_channel==2))
+				{
+	      	if(nb.uplink_flag == no_status)
+		      {
+            BSP_sensor_Read(&sensor);						
+			      if(rf_flags==1)
+			        task_num = _AT_NRB2;	
+			      else
+			        task_num = _AT_CSQ;
+						nb.uplink_flag = send;
+						door_wakeup_status[1]=0;
+					}					
+				}				
+      }			
 #endif
 		
 		USERTASK();
@@ -245,6 +478,7 @@ int main(void)
   }
   /* USER CODE END 3 */
 }
+
 
 /**
   * @brief System Clock Configuration
@@ -293,11 +527,11 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
-  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1|RCC_PERIPHCLK_USART2
-                              |RCC_PERIPHCLK_LPUART1|RCC_PERIPHCLK_RTC;
-  PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_HSI;
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART2|RCC_PERIPHCLK_LPUART1
+                              |RCC_PERIPHCLK_I2C1|RCC_PERIPHCLK_RTC;
   PeriphClkInit.Usart2ClockSelection = RCC_USART2CLKSOURCE_HSI;
   PeriphClkInit.Lpuart1ClockSelection = RCC_LPUART1CLKSOURCE_HSI;
+  PeriphClkInit.I2c1ClockSelection = RCC_I2C1CLKSOURCE_PCLK1;
   PeriphClkInit.RTCClockSelection = RCC_RTCCLKSOURCE_LSE;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
@@ -357,67 +591,16 @@ static void USERTASK(void)
 		lpuart_recieve_flag = 0;
 		memset(nb.usart.data,0,NB_RX_SIZE);
 	}
-	
+
 	if(sys.tr_flag==1 && nb.uplink_flag !=send)
 	{
-		#if NSPH01
 		sys.tr_count = sys.tr_time/10;
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
-		HAL_Delay(1000);
-		PH_Init(MAX3485ESA_IoInit);
-		PH_getData();
-		PH_DeInit(MAX3485ESA_DeInit);
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
 		nb_cclk_run(NULL);
 		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
-		nbDataWrite();
-		watch_PH();
+	  BSP_sensor_Read(&sensor);
+		Data1Write();
 		sys.tr_flag = 0;
-		#elif (NDDS75 || NDDS20 || NDDS45)
-		sys.tr_count = sys.tr_time/10;
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
-		HAL_Delay(2000);
-		ULT_Init(uart1_Init,TXS0102_IoInit);
-		ULT_getData(&huart1,TXS0102_OUT_State);
-		ULT_DeInit(uart1_IoDeInit,TXS0102_DeInit);
-		ULT_Data_processing();	
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
-		nb_cclk_run(NULL);
-		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
-		nbDataWrite();
-		watch_LDDS();
-		sys.tr_flag = 0;	
-		#elif NMDS120
-		sys.tr_count = sys.tr_time/10;
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
-		HAL_Delay(2000);
-		LMDS_Init(uart1_Init,TXS0102_IoInit);
-		LMDS_getData();
-		LMDS_DeInit(uart1_IoDeInit,TXS0102_DeInit);
-		LMDS_Data_processing();	
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
-		nb_cclk_run(NULL);
-		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
-		nbDataWrite();
-		watch_LDDS();
-		sys.tr_flag = 0;	
-		#elif NSE01
-		sys.tr_count = sys.tr_time/10;
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_EN);
-		HAL_Delay(1000);
-    SOIL_Init(uart1_Init,TXS0102_IoInit);
-		SOIL_getData(&huart1,TXS0102_OUT_State);	
-		SOIL_getData2(&huart1,TXS0102_OUT_State);
-		SOIL_DeInit(uart1_IoDeInit,TXS0102_DeInit);
-		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_FLAGS_DIS);
-		nb_cclk_run(NULL);
-		memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
-		nbDataWrite();
-		watch_SOIL();
-		sys.tr_flag = 0;
-		#endif
 	}
-	
 	if(nb.recieve_flag == NB_RECIEVE && nb.dns_flag == running)
 	{
 		int dns_num=3;
@@ -440,21 +623,23 @@ static void USERTASK(void)
 		}
 	  }
 	}
+	
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
 	if(huart == &hlpuart1)
 	{
-		nb.usart.data[nb.usart.len++] = rxbuf_lp;	
+		nb.usart.data[nb.usart.len++] = rxbuf_lp[0];	
 		if(task_num == _AT_IDLE)
 		{
-			if(rxbuf_lp == '\r' || rxbuf_lp == '\n')
+			if(rxbuf_lp[1] == '\r' && rxbuf_lp[0] == '\n')
 			{
 				lpuart_recieve_flag = 1;
 			}
 		}
-		HAL_UART_Receive_IT(&hlpuart1,(uint8_t*)&rxbuf_lp,RXSIZE);		
+		rxbuf_lp[1] = rxbuf_lp[0];
+		HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);		
 	}
 	else if(huart == &huart2)
 	{
@@ -465,18 +650,6 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 		}
 		HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
 	}
-	else if(huart == &huart1)
-	{
-		if(rxlen_u1 < 40)
-			rxDATA_u1[rxlen_u1++] = rxbuf_u1;
-		HAL_UART_Receive_IT(&huart1,(uint8_t*)&rxbuf_u1,RXSIZE);
-	}
-	else if(huart == &huart5)
-	{
-		if(rxlen_u1 < 100)
-			rxDATA_u1[rxlen_u1++] = rxbuf_u1;
-		HAL_UART_Receive_IT(&huart5,(uint8_t*)&rxbuf_u1,RXSIZE);	
-	}
 }
 
 void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
@@ -485,8 +658,10 @@ void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 		task_num = _AT_FLAG_INIT;
 	else if(nb.net_flag == success && nb.uplink_flag == no_status)
 	{
+		BSP_sensor_Read(&sensor);
 		task_num = _AT_CSQ;
 		nb.uplink_flag = send;
+		TDC_clear_count_flag=1;	
 	}
 	LPM_DisableStopMode();
 }
@@ -505,11 +680,63 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 			pwd_time_count = 0;
 			HAL_UART_Transmit(&huart2,(uint8_t*)"Password timeout\r\n",20,20);
 		}
-	}
+	}	
 #endif	
 
+	
+		if(DoorOpenoneDurationTimer==1)
+	{
+		DoorOpenoneDurationTimer_time_count++;
+		if(DoorOpenoneDurationTimer_time_count == 6)
+		{
+			current_door_open_time[0]++;
+			DoorOpenoneDurationTimer_time_count = 0;
+		}
+	}	
+
+	
+	if(DoorOpenoneKeepTimer==1)
+	{
+		if(keep_time[0]!=0)
+		{
+		keep_count[0]--;
+		  if(keep_count[0]==0)
+		  {	
+		   keep_time_over_status[0] = 1;
+		   DoorOpenoneKeepTimer=0;
+		  }
+	  }
+	}
+
+	if(DoorOpentwoKeepTimer==1)
+	{
+		if(keep_time[0]!=0)
+		{
+		keep_count[0]--;
+		  if(keep_count[0]==0)
+		  {	
+		   keep_time_over_status[1] = 1;
+		   DoorOpentwoKeepTimer=0;
+		  }
+	  }
+	}
+	
+	if(DoorOpenALARMTimer==1)
+	{
+	  if((alarm_time_cnt)!=0)
+		{
+		 alarm_time_cnt--;
+		  if(alarm_time_cnt==0)
+		  {	
+	     alarm_open_close_status=1;
+		  }		
+		}
+	}
+
+	
 	if(nb.net_flag == fail && join_network_flag==1)
 	{
+		BSP_sensor_Read(&sensor);
 		task_num = _AT_CSQ;
     join_network_timer=1;
     join_network_flag=0;
@@ -537,7 +764,7 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 	}
 	else 
 		uplink_time_num = 0;
-	
+
 	if(dns_id_flags==1)
 	{
 		dns_time_count++;
@@ -570,24 +797,9 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 }
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-	if(GPIO_Pin == GPIO_PIN_12)
-	{
-		if(nb.net_flag == success && (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE))
-		{
-			if(nb.uplink_flag == no_status)
-			{
-			task_num = _AT_CSQ;
-		  nb.uplink_flag = send;
-			sys.exit_flag = 1;
-			sensor.exit_flag = 1;
-			LPM_DisableStopMode();	
-			}
-		}
-	}
-//	else if(GPIO_Pin == GPIO_PIN_13 && nb.uplink_flag == send && sys.protocol != COAP_PRO)
-	else if(GPIO_Pin == GPIO_PIN_13)
-	{
+{	
+ if(GPIO_Pin == GPIO_PIN_13)
+	{		
 		nb.recieve_flag = NB_RECIEVE;
 	}
 }
@@ -635,7 +847,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 //						break;
 //    }
 //		MX_LPUART1_UART_Init();
-//		HAL_UART_Receive_IT(&hlpuart1,(uint8_t*)&rxbuf_lp,RXSIZE);
+//		HAL_UART_Receive_IT(&hlpuart1,rxbuf_lp,RXSIZE);
 //	}
 //	else	if(huart == (&huart2))
 //	{

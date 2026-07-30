@@ -1,6 +1,7 @@
 #ifndef _at_h_
 #define _at_h_
 
+#include <stdbool.h>
 #include "stdio.h"
 #include "ctype.h"
 #include "string.h"
@@ -32,33 +33,26 @@
 #define PUBTOPIC	 "+PUBTOPIC"
 #define SUBTOPIC	 "+SUBTOPIC"
 
-#define CLRCOUNT   "+CLRCOUNT"
 #define _5VT    	 "+5VT"
-#define EXT      	 "+EXT"
 #define PRO     	 "+PRO"
 #define CFM     	 "+CFM"
 #define RXDL     	 "+RXDL"
-#define CDP     	 "+CDP"
-#define PHCAL      "+PHCAL"
 
+#define CDP     	 "+CDP"
 #define LDATA      "+LDATA"
-#define TEMPALARM     "+TEMPALARM"
-#define PHALARM       "+PHALARM"
-#define LDDSALARM     "+LDDSALARM"
-#define SOILTEMPALARM     "+SOILTEMPALARM"
-#define SOILHUMALARM       "+SOILHUMALARM"
-#define SMDD   			"+SMDD"
-#define SAL    			"+SAL"
-#define SSL    			"+SSL"
-#define DQUE    			"+DQUE"
-#define CD1EL    			"+CD1EL"
-#define CD2EL    			"+CD2EL"
+#define TR      	 "+TR" 		//Time recording 
 #define GETSENSORVALUE      "+GETSENSORVALUE"
 #define FBAND      "+FBAND" 	//Automatically modify the frequency band
-#define TR      	 "+TR" 			//Time recording 
-#define NOUD     	 "+NOUD"		//Number of uploaded sht data
 #define DNSCFG     "+DNSCFG"	//DNS Server
-#define POWERIC      "+POWERIC"
+#define NOUD     	 "+NOUD"		//Number of uploaded sht data
+#define DEBUG      "+DEBUG"		//Debug mode
+#define TTRIG1      "+TTRIG1"  
+#define TTRIG2      "+TTRIG2"  
+#define DISALARM    "+DISALARM" 
+#define TTRALARM    "+TTRALARM" 
+#define TTRCHANNEL  "+TTRCHANNEL"
+#define COUNTMOD    "+COUNTMOD"
+#define CLRC        "+CLRC"
 #define CSQTIME     "+CSQTIME"
 /**********************************************/
 
@@ -124,14 +118,13 @@ ATEerror_t at_pro_set(const char *param);
 ATEerror_t at_pro_get(const char *param);
 ATEerror_t at_cfm_set(const char *param);
 ATEerror_t at_cfm_get(const char *param);
-
 ATEerror_t at_rxdl_set(const char *param);
 ATEerror_t at_rxdl_get(const char *param);
 
-ATEerror_t at_cdp_run(const char *param);
-ATEerror_t at_cdp_set(const char *param);
 ATEerror_t at_fband_get(const char *param);
 ATEerror_t at_fband_set(const char *param);
+ATEerror_t at_cdp_run(const char *param);
+ATEerror_t at_cdp_set(const char *param);
 
 ATEerror_t at_tr_get(const char *param);
 ATEerror_t at_tr_set(const char *param);
@@ -144,51 +137,39 @@ ATEerror_t at_dnscfg_set(const char *param);
 ATEerror_t at_apn_set(const char *param);
 ATEerror_t at_apn_get(const char *param);
 
-ATEerror_t at_ph_set(const char *param);
-ATEerror_t at_ph_get(const char *param);
-
 ATEerror_t at_return_error(const char *param);
-ATEerror_t at_tempalarm_set(const char *param);
-
-ATEerror_t at_tempalarm_get(const char *param);
-
-ATEerror_t at_phalarm_set(const char *param);
-
-ATEerror_t at_phalarm_get(const char *param);
-
-ATEerror_t at_lddsalarm_set(const char *param);
-
-ATEerror_t at_lddsalarm_get(const char *param);
-
-ATEerror_t at_soiltempalarm_set(const char *param);
-
-ATEerror_t at_soiltempalarm_get(const char *param);
-
-ATEerror_t at_soilhumalarm_set(const char *param);
-
-ATEerror_t at_soilhumalarm_get(const char *param);
-
-ATEerror_t at_smdd_set(const char *param);
-ATEerror_t at_smdd_get(const char *param);
-
-ATEerror_t at_sal_set(const char *param);
-ATEerror_t at_sal_get(const char *param);
-
-ATEerror_t at_ssl_set(const char *param);
-ATEerror_t at_ssl_get(const char *param);
-
-ATEerror_t at_query_run(const char *param);
-
-ATEerror_t at_cdel1_set(const char *param);
-ATEerror_t at_cdel1_get(const char *param);
-
-ATEerror_t at_cdel2_set(const char *param);
-ATEerror_t at_cdel2_get(const char *param);
 
 ATEerror_t at_getsensorvalue_set(const char *param);
 
-ATEerror_t at_poweric_set(const char *param);
-ATEerror_t at_poweric_get(const char *param);
+ATEerror_t at_debug_get(const char *param);
+
+ATEerror_t at_debug_set(const char *param);
+
+ATEerror_t at_disalarm_set(const char *param);
+
+ATEerror_t at_disalarm_get(const char *param);
+
+ATEerror_t at_ttrig1_set(const char *param);
+
+ATEerror_t at_ttrig1_get(const char *param);
+
+ATEerror_t at_ttrig2_set(const char *param);
+
+ATEerror_t at_ttrig2_get(const char *param);
+
+ATEerror_t at_countmode_set(const char *param);
+
+ATEerror_t at_countmode_get(const char *param);
+
+ATEerror_t at_ttrig_alarm_set(const char *param);
+
+ATEerror_t at_ttrig_alarm_get(const char *param);
+
+ATEerror_t at_triggerchannel_set(const char *param);
+
+ATEerror_t at_triggerchannel_get(const char *param);
+
+ATEerror_t at_clrc_run(const char *param);
 
 ATEerror_t at_csqtime_set(const char *param);
 ATEerror_t at_csqtime_get(const char *param);
@@ -443,6 +424,17 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_rxdl_set,
     .run = at_return_error,
   },
+			/** AT+TR **/	
+	{
+    .string = AT TR,
+		.size_string = sizeof(TR) - 1,
+#ifndef NO_HELP
+    .help_string = AT TR "    : Get or set SHT record time",
+#endif
+    .get = at_tr_get,
+    .set = at_tr_set,
+    .run = at_return_error,
+  },
 			/** AT+CDP **/	
 	{
     .string = AT CDP,
@@ -454,23 +446,13 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_cdp_set,
     .run = at_cdp_run,
   },
-		/** AT+TR **/	
-	{
-    .string = AT TR,
-		.size_string = sizeof(TR) - 1,
-#ifndef NO_HELP
-    .help_string = AT TR "      : Get or Set record time",
-#endif
-    .get = at_tr_get,
-    .set = at_tr_set,
-    .run = at_return_error,
-  },
+  
 			/** AT+NOUD **/	
 	{
     .string = AT NOUD,
 		.size_string = sizeof(NOUD) - 1,
 #ifndef NO_HELP
-    .help_string = AT NOUD "    : Get or Set the number of data to be uploaded ",
+    .help_string = AT NOUD "    : Get or Set the number of SHT data to be uploaded ",
 #endif
     .get = at_noud_get,
     .set = at_noud_set,
@@ -498,133 +480,6 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_return_error,
     .run = at_return_error,
   },
-
-#if NSPH01	
-	{
-	  .string = AT TEMPALARM,
-    .size_string = sizeof(AT TEMPALARM) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT TEMPALARM ":Get or Set alarm of temp\r\n",
-#endif
-    .get = at_tempalarm_get,
-    .set = at_tempalarm_set,
-    .run = at_return_error,
-	},
-
-		{
-	  .string = AT PHALARM,
-    .size_string = sizeof(AT PHALARM) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT PHALARM ":Get or Set alarm of PH\r\n",
-#endif
-    .get = at_phalarm_get,
-    .set = at_phalarm_set,
-    .run = at_return_error,
-	},
-#endif
-	
-#if (NDDS75 || NDDS20 || NDDS45|| NMDS120)	
-		{
-	  .string = AT LDDSALARM,
-    .size_string = sizeof(AT LDDSALARM) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT LDDSALARM ":Get or Set alarm of LDDS and NMDS\r\n",
-#endif
-    .get = at_lddsalarm_get,
-    .set = at_lddsalarm_set,
-    .run = at_return_error,
-	}, 
-#endif	
-	
-#if NMDS120	
-	{
-	  .string = AT SMDD,
-    .size_string = sizeof(AT SMDD) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT SMDD ":Get or set the maximum detection distance(5:5 meters,10:meters) \r\n\r\n",
-#endif
-    .get = at_smdd_get,
-    .set = at_smdd_set,
-    .run = at_return_error,
-	},
-
-		{
-	  .string = AT SAL,
-    .size_string = sizeof(AT SAL) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT SAL ":Get or set the accuracy level(0:10mm,1:5mm,2:2mm)\r\n",
-#endif
-    .get = at_sal_get,
-    .set = at_sal_set,
-    .run = at_return_error,
-	}, 
-	{
-	  .string = AT SSL,
-    .size_string = sizeof(AT SSL) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT SSL ":Get or set the speed level(0:slower,1:ordinary,2:fastest)\r\n",
-#endif
-    .get = at_ssl_get,
-    .set = at_ssl_set,
-    .run = at_return_error,
-	},
-
-		{
-	  .string = AT DQUE,
-    .size_string = sizeof(AT DQUE) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT DQUE ":Query sensor parameters\r\n",
-#endif
-    .get = at_return_error,
-    .set = at_return_error,
-    .run = at_query_run,
-	}, 
-	{
-	  .string = AT CD1EL,
-    .size_string = sizeof(AT CD1EL) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT CD1EL ":Get or Set Command delay of sensors 1\r\n",
-#endif
-    .get = at_cdel1_get,
-    .set = at_cdel1_set,
-    .run = at_return_error,
-	},
-
-		{
-	  .string = AT CD2EL,
-    .size_string = sizeof(AT CD2EL) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT CD2EL ":Get or Set Command delay of sensors 2\r\n",
-#endif
-    .get = at_cdel2_get,
-    .set = at_cdel2_set,
-    .run = at_return_error,
-	}, 		
-#endif	
-	
-#if NSE01		
-	{
-	  .string = AT SOILTEMPALARM,
-    .size_string = sizeof(AT SOILTEMPALARM) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT SOILTEMPALARM ":Get or Set alarm of soil temp\r\n",
-#endif
-    .get = at_soiltempalarm_get,
-    .set = at_soiltempalarm_set,
-    .run = at_return_error,
-	},
-
-		{
-	  .string = AT SOILHUMALARM,
-    .size_string = sizeof(AT SOILHUMALARM) - 1,
-#ifndef NO_HELP
-    .help_string = "AT"AT SOILHUMALARM ":Get or Set alarm of soil hum\r\n",
-#endif
-    .get = at_soilhumalarm_get,
-    .set = at_soilhumalarm_set,
-    .run = at_return_error,
-	}, 	
-#endif		
 			/** AT+GETSENSORVALUE **/	
 	{
     .string = AT GETSENSORVALUE,
@@ -647,31 +502,95 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_dnscfg_set,
     .run = at_return_error,
   },
-#if NSPH01	
-				/** AT+PHCAL **/	
+				/** AT+DEBUG **/	
 	{
-    .string = AT PHCAL,
-		.size_string = sizeof(PHCAL) - 1,
+    .string = AT DEBUG,
+		.size_string = sizeof(DEBUG) - 1,
 #ifndef NO_HELP
-    .help_string = AT PHCAL "  : Get or Set PHCAL",
+    .help_string = AT DEBUG "  : Enable or Disable debug mode",
 #endif
-    .get = at_ph_get,
-    .set = at_ph_set,
+    .get = at_debug_get,
+    .set = at_debug_set,
     .run = at_return_error,
   },
-#endif
-
-				/** AT+POWERIC **/		
-		{
-	  .string = AT POWERIC,
-    .size_string = sizeof(POWERIC) - 1,
+				/** AT+DISALARM **/	
+	{
+    .string = AT DISALARM,
+    .size_string = sizeof(AT DISALARM) - 1,
 #ifndef NO_HELP
-    .help_string = AT POWERIC ": Get or set the Power IC flag  \r\n",
+    .help_string = AT DISALARM ": Enable/Disable Alarm for door open/close or water leak event",
 #endif
-    .get = at_poweric_get,
-    .set = at_poweric_set,
+    .get = at_disalarm_get,
+    .set = at_disalarm_set,
     .run = at_return_error,
-	},	
+  },
+	
+				/** AT+TTRALARM **/	
+	{
+    .string = AT TTRALARM,
+    .size_string = sizeof(AT TTRALARM) - 1,
+#ifndef NO_HELP
+    .help_string = AT TTRALARM ": Get or Set TTRIG1 of Alarm interval (unit: minute)",
+#endif
+    .get = at_ttrig_alarm_get,
+    .set = at_ttrig_alarm_set,
+    .run = at_return_error,
+  },	
+				/** AT+TTRCHANNEL **/		
+	{
+    .string = AT TTRCHANNEL,
+    .size_string = sizeof(AT TTRCHANNEL) - 1,
+#ifndef NO_HELP
+    .help_string = AT TTRCHANNEL ": Get or Set the number of interrupt channels",
+#endif
+    .get = at_triggerchannel_get,
+    .set = at_triggerchannel_set,
+    .run = at_return_error,
+  },		
+					/** AT+COUNTMOD **/	
+	{
+	  .string = AT COUNTMOD,
+    .size_string = sizeof(AT COUNTMOD) - 1,
+#ifndef NO_HELP
+    .help_string = AT COUNTMOD ":Get or Set the count mode",
+#endif
+    .get = at_countmode_get,
+    .set = at_countmode_set,
+    .run = at_return_error,
+	},
+				/** AT+TTRIG1 **/	
+	{
+    .string = AT TTRIG1,
+		.size_string = sizeof(TTRIG1) - 1,
+#ifndef NO_HELP
+    .help_string = AT TTRIG1 "  : Get or Set Alarm Base on Timeout",
+#endif
+    .get = at_ttrig1_get,
+    .set = at_ttrig1_set,
+    .run = at_return_error,
+  },
+				/** AT+TTRIG2 **/	
+	{
+    .string = AT TTRIG2,
+		.size_string = sizeof(TTRIG2) - 1,
+#ifndef NO_HELP
+    .help_string = AT TTRIG2 "  : Get or Set Alarm Base on Timeout",
+#endif
+    .get = at_ttrig2_get,
+    .set = at_ttrig2_set,
+    .run = at_return_error,
+  },
+				/** AT+CLRC **/	
+	{
+    .string = AT CLRC,
+		.size_string = sizeof(CLRC) - 1,
+#ifndef NO_HELP
+    .help_string = AT CLRC "  : Clear current door open count",
+#endif
+    .get = at_return_error,
+    .set = at_return_error,
+    .run = at_clrc_run,
+  },
 				/** AT+CSQTIME **/	
 	{
     .string = AT CSQTIME,

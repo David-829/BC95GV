@@ -4,9 +4,11 @@ static uint8_t net_acc_status_led = 0;
 static char buff[200]={0};
 static uint8_t	recieve_data[NB_RX_SIZE] = {0};	   	 			//Receive data
 static uint8_t 	set_band_flag=0;
+static uint8_t 	send_succ_flag=0;
 uint8_t 	dns_id_flags=0;
 uint8_t 	tcp_flags=0;
 uint8_t 	bc35tobc95_flags=0;
+uint8_t 	rf_flags=0;
 extern uint8_t downlink_twice_flags;
 extern uint8_t join_network_num;				  
 extern uint8_t join_network_flag;	
@@ -132,7 +134,7 @@ NB_TaskStatus nb_cimi_get(const char* param)
 }
 
 /**
-	* @brief  AT_CFUN : run/get/set UE Functionality
+	* @brief  AT_CFUN : get/set UE Functionality
   * @param  Instruction parameter
   * @retval NB_TaskStatus
   */
@@ -148,10 +150,8 @@ NB_TaskStatus nb_cfun_run(const char* param)
 			break;
 		}
 	}
-	
 	return NBTask[_AT_CFUN].nb_cmd_status;
 }
-
 
 NB_TaskStatus nb_cfun_get(const char* param)
 {
@@ -166,7 +166,7 @@ NB_TaskStatus nb_cfun_set(const char* param)
 	NBTask[_AT_CFUN].ATSendStr  = buff;
 	NBTask[_AT_CFUN].len_string = strlen(NBTask[_AT_CFUN].ATSendStr);
 	user_main_debug("NBTask[_AT_CFUN].ATSendStr:%s",NBTask[_AT_CFUN].ATSendStr);
-	
+
 	return nb_at_send(&NBTask[_AT_CFUN]);
 }
 
@@ -231,7 +231,7 @@ NB_TaskStatus nb_nconfig_run(const char* param)
 }
 
 /**
-	* @brief  AT_NBAND : Run/Set/Get frequency band
+	* @brief  AT_NBAND : Get/Set frequency band
   * @param  Instruction parameter
   * @retval NB_TaskStatus
   */
@@ -239,7 +239,7 @@ NB_TaskStatus nb_nband_run(const char* param)
 {
 	NBTask[_AT_NBAND].try_num = 3;
 	NBTask[_AT_NBAND].set(NULL);
-	
+
 	while(NBTask[_AT_NBAND].try_num--)
 	{
 		if(nb_at_send(&NBTask[_AT_NBAND])== NB_CMD_SUCC)
@@ -266,8 +266,8 @@ NB_TaskStatus nb_nband_set(const char* param)
 	
 	NBTask[_AT_NBAND].ATSendStr  = buff;
 	NBTask[_AT_NBAND].len_string = strlen(NBTask[_AT_NBAND].ATSendStr);
-	
 	user_main_debug("NBTask[_AT_NBAND].ATSendStr:%s",NBTask[_AT_NBAND].ATSendStr);
+	
 	return NBTask[_AT_NBAND].nb_cmd_status;
 }
 
@@ -492,7 +492,6 @@ NB_TaskStatus nb_cpsms_set(const char* param)
 	return NBTask[_AT_CPSMS].nb_cmd_status;
 }
 
-
 /**
 	* @brief  AT+CSQ : Get signal strength
   * @param  Instruction parameter
@@ -675,12 +674,16 @@ case _AT:{
 					at_state = _AT_ERROR;			
 					user_main_printf("NBIOT did not respond.");			
 				}
+					rf_flags=0;				
 			}
 			break;	
 case _AT_NRB2:{
 				if(NBTask[_AT_NRB2].run(NULL) == NB_CMD_SUCC)
 				{
-					*task = _ATE;
+					if(rf_flags==1)
+				    *task=_AT_CSQ;
+				  else
+					  *task = _ATE;
 				}
 				else
 				{
@@ -727,7 +730,7 @@ case _AT_CGMM:{
 					user_main_printf("Request for manufacturer model failed.");			
 				}
 			}
-			break;
+			break;		
 case _AT_IMEI:{
 				if(NBTask[_AT_IMEI].get(NULL) == NB_CMD_SUCC)
 				{
@@ -811,24 +814,29 @@ case _AT_CFUNOFF:{
 				if(NBTask[_AT_CFUNOFF].run(NULL) == NB_CMD_SUCC)
 				{
 				  *task = _AT_IDLE;
-				  My_AlarmInit(sys.tdc,0);					
+				  My_AlarmInit(sys.tdc,0);		
+          rf_flags=1;		
+          nb.uplink_flag = no_status;					
 					user_main_printf("Turn off the module receiving and sending RF function.");
 				}
 				else
 				{
 					at_state = _AT_ERROR;
 					*task = _AT_IDLE;
+					nb.uplink_flag = no_status;
 				}
 			}
 			break;
 case _AT_NCONFIG:{
 				if(NBTask[_AT_NCONFIG].run(NULL) == NB_CMD_SUCC)
 				{
+					BSP_sensor_Read(&sensor);
 					*task=_AT_CSQ;
 					user_main_printf("Set automatic network access successfully.");
 				}
 				else
 				{
+					BSP_sensor_Read(&sensor);
 					at_state = _AT_ERROR;
 					*task=_AT_CSQ;
 					user_main_printf("Failed to set up automatic network access.");
@@ -836,6 +844,7 @@ case _AT_NCONFIG:{
 			}
 			break;					
 case _AT_CSQ:{
+	      rf_flags=0;
 				NBTask[_AT_CSQ].get((char*)NBTask[_AT_CSQ].cmd_num);
 				user_main_printf("Signal Strength:%d",nb.singal);
 				if(NBTask[_AT_CSQ].nb_cmd_status == NB_CMD_SUCC)
@@ -927,13 +936,13 @@ case _AT_UPLOAD_START:{
 						*task=_AT_COAP_OPEN_CONFIG_95GV;
 						}
 					}
-				else if(sys.protocol == UDP_PRO)	{*task=_AT_UDP_SEND;}
+				else if(sys.protocol == UDP_PRO)	{*task=_AT_UDP_OPEN;}
 				else if(sys.protocol == MQTT_PRO)	{*task=_AT_MQTT_Config;}
 				else if(sys.protocol == TCP_PRO)	{*task=_AT_TCP_OPEN;tcp_flags=1;}
-				if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
-				user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
-				txPayLoadDeal(&sensor);
-				memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
+			if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
+			user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
+			txPayLoadDeal(&sensor);
+			memset((char*)nb.usart.data,0,sizeof(nb.usart.data));
 			}
 			break;
 /***************************************************COAP******************************************************************************/
@@ -1006,7 +1015,7 @@ case _AT_COAP_SEND:
 				*task = _AT_COAP_CLOSE;
 				user_main_printf("Failed to upload data");
 			}
-			break;
+			break;		
 case _AT_COAP_READ:
 			HAL_Delay(sys.rxdl);
 			NBTask[_AT_COAP_READ].run(NULL);
@@ -1120,7 +1129,7 @@ case _AT_COAP_URI_95GV:
 			
 /***************************************************MQTT******************************************************************************/		
 case _AT_MQTT_Config:
-			if(strstr((char*)user.add,"NULL") != NULL || strstr((char*)user.client,"NULL") != NULL || strstr((char*)user.pubtopic,"NULL") != NULL)
+			if(strstr((char*)user.add,"NULL") != NULL || strstr((char*)user.client,"NULL") != NULL || strstr((char*)user.pubtopic,"NULL") != NULL )
 			{
 				*task=_AT_UPLOAD_END;
 				user_main_printf("MQTT parameter configuration error");
@@ -1262,6 +1271,12 @@ case _AT_MQTT_URI:
 			break;
 /**************************************************UDP***********************************************************************************/
 case _AT_UDP_OPEN:		
+			if(strstr((char*)user.add,"NULL") != NULL)
+			{
+				*task=_AT_UPLOAD_END;
+				user_main_printf("UDP parameter configuration error");
+				break;
+			}
 			if(NBTask[_AT_UDP_OPEN].run(NULL) == NB_OPEN_SUCC)
 			{
 				*task=_AT_UDP_SEND;				
@@ -1275,49 +1290,50 @@ case _AT_UDP_OPEN:
 			}
 			break;
 case _AT_UDP_SEND:
-			if(strstr((char*)user.add,"NULL") != NULL)
-			{
-				*task=_AT_UPLOAD_END;
-				user_main_printf("UDP parameter configuration error");
-				break;
-			}
-
-			if(NBTask[_AT_UDP_SEND].run(NULL) != NB_CMD_SUCC)
+			if(NBTask[_AT_UDP_SEND].run(NULL) == NB_CMD_SUCC)
 			{					
-				*task = _AT_UDP_OPEN;								
+				*task = _AT_UDP_READ;								
 			}
 			else
 			{
-				*task = _AT_UDP_READ;
+				at_state = _AT_ERROR;
+				*task = _AT_UDP_CLOSE;
+				user_main_printf("Failed to send");
 			}
 			break;	
 case _AT_UDP_READ:
-			HAL_Delay(sys.rxdl);
-			*task = _AT_IDLE;
+			HAL_Delay(0+sys.rxdl);
+      send_succ_flag=1;
+			user_main_printf("Datagram is sent by RF");
+			*task = _AT_UDP_CLOSE;
 			break;
 case _AT_UDP_CLOSE:
 			if(NBTask[_AT_UDP_CLOSE].run(NULL) == NB_CMD_SUCC)
 			{
-				user_main_printf("Close the port successfully");
+				if(send_succ_flag==1)
+				*task = _AT_UPLOAD_SUCC;
+				else
+				*task=_AT_UPLOAD_FAIL;
+			send_succ_flag=0;	
+			user_main_printf("Close the port successfully");
 			}
 			else
 			{
+				*task=_AT_UPLOAD_FAIL;
 				at_state = _AT_ERROR;				
 				user_main_printf("Failed to close the port");
 			}
-			*task=_AT_UPLOAD_FAIL;
 			break;
 case _AT_UDP_URI:
 			uri_state = NBTask[_AT_UDP_URI].run(NULL);
 			if(uri_state == NB_SEND_SUCC)
 			{
-				*task = _AT_UPLOAD_SUCC;
+				*task = _AT_UDP_CLOSE;
 				user_main_printf("Datagram is sent by RF");
 			}
 			else
 			{
-				at_state = _AT_ERROR;
-				*task = _AT_UDP_CLOSE;	
+				*task = _AT_IDLE;	
 			}
 			break;
 /***************************************************TCP******************************************************************************/		

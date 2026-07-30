@@ -21,6 +21,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "stm32l0xx_it.h"
+#include <stdbool.h>
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 /* USER CODE END Includes */
@@ -58,10 +59,12 @@
 /* External variables --------------------------------------------------------*/
 extern DMA_HandleTypeDef hdma_lpuart1_tx;
 extern UART_HandleTypeDef hlpuart1;
-extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
-extern UART_HandleTypeDef huart5;
 extern RTC_HandleTypeDef hrtc;
+extern bool door_interrupt_status[2],door_wakeup_status[2];
+extern void config_Set(void);
+extern uint8_t exit_switch;
+uint8_t coun_flagss=0;
 /* USER CODE BEGIN EV */
 
 /* USER CODE END EV */
@@ -166,8 +169,31 @@ void EXTI4_15_IRQHandler(void)
   /* USER CODE BEGIN EXTI4_15_IRQn 0 */
 
   /* USER CODE END EXTI4_15_IRQn 0 */
-  HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_12);
   HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_13);
+//  HAL_GPIO_EXTI_IRQHandler( GPIO_PIN_14 );
+ if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_14) != RESET) 
+  { 	
+			if(exit_switch==0)
+			{				
+					door_wakeup_status[0]=1;
+			}
+			coun_flagss=1;			
+			door_interrupt_status[0]=1;
+	  __HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_14);
+    HAL_GPIO_EXTI_Callback(GPIO_PIN_14);					
+  }
+
+ if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_15) != RESET) 
+  { 	
+			if(exit_switch==0)
+			{				
+					door_wakeup_status[1]=1;
+			}	
+			coun_flagss=1;			
+			door_interrupt_status[1]=1;
+	  __HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_15);
+    HAL_GPIO_EXTI_Callback(GPIO_PIN_15);				
+  }
   /* USER CODE BEGIN EXTI4_15_IRQn 1 */
 
   /* USER CODE END EXTI4_15_IRQn 1 */
@@ -185,31 +211,6 @@ void DMA1_Channel2_3_IRQHandler(void)
   /* USER CODE BEGIN DMA1_Channel2_3_IRQn 1 */
 
   /* USER CODE END DMA1_Channel2_3_IRQn 1 */
-}
-
-/**
-  * @brief This function handles USART1 global interrupt / USART1 wake-up interrupt through EXTI line 25.
-  */
-void USART1_IRQHandler(void)
-{
-  /* USER CODE BEGIN USART1_IRQn 0 */
-
-  /* USER CODE END USART1_IRQn 0 */
-  HAL_UART_IRQHandler(&huart1);
-  /* USER CODE BEGIN USART1_IRQn 1 */
-
-  /* USER CODE END USART1_IRQn 1 */
-}
-
-void USART4_5_IRQHandler(void)
-{
-  /* USER CODE BEGIN USART4_5_IRQn 0 */
-
-  /* USER CODE END USART4_5_IRQn 0 */
-  HAL_UART_IRQHandler(&huart5);
-  /* USER CODE BEGIN USART4_5_IRQn 1 */
-
-  /* USER CODE END USART4_5_IRQn 1 */
 }
 
 /**

@@ -46,12 +46,12 @@ NB_TaskStatus nb_MQTT_open_run(const char* param)
 NB_TaskStatus nb_MQTT_open_set(const char* param)
 {
 	memset(buff,0,sizeof(buff));
-	char* pos = strchr((char*)user.add_ip,',');
+	char* pos = strchr((char*)user.add,',');
 	
 	strcat(buff,AT QMTOPEN "=0,\"");
-	memcpy(buff+strlen(buff),user.add_ip,(pos-(char*)user.add_ip));
+	memcpy(buff+strlen(buff),user.add,(pos-(char*)user.add));
 	strcat(buff,"\"");
-	strcat(buff,(char*)&user.add_ip[(pos-(char*)user.add_ip)]);
+	strcat(buff,(char*)&user.add[(pos-(char*)user.add)]);
 	strcat(buff,"\n");
 	
 	NBTask[_AT_MQTT_OPEN].ATSendStr = buff;
