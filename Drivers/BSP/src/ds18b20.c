@@ -1,7 +1,4 @@
 #include "ds18b20.h"
-#define MaxSensorNum 1  
-uint8_t DS18B20_ID[1][8]; 
-uint8_t ds18b20_connect_status=0;
 
 void DS18B20_delay(uint16_t time)
 {
@@ -9,7 +6,7 @@ void DS18B20_delay(uint16_t time)
 
   while(time)
   {    
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 2; i++)
     {
       
     }
@@ -17,25 +14,11 @@ void DS18B20_delay(uint16_t time)
   }
 }
 
-uint8_t DS18B20_Init(uint8_t num)
-{  
-  DS18B20_Mode_Out_PP(num);
-	if(num==1)	
-	HAL_GPIO_WritePin(GPIOB,GPIO_PIN_3,GPIO_PIN_SET);
-  else if(num==2)	
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_9,GPIO_PIN_SET);	
-  else if(num==3)	
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_10,GPIO_PIN_SET);			
-	DS18B20_Rst(num);
-  return DS18B20_Presence(num);
-}
-
 void DS18B20_Mode_IPU(uint8_t num)
 {
   GPIO_InitTypeDef GPIO_InitStruct;
 	if(num==1)
 	{
-		HAL_GPIO_WritePin(GPIOB,GPIO_PIN_3,GPIO_PIN_SET);			
 		__HAL_RCC_GPIOB_CLK_ENABLE();
 		GPIO_InitStruct.Pin   = GPIO_PIN_3;
 		GPIO_InitStruct.Mode  = GPIO_MODE_INPUT;
@@ -44,7 +27,6 @@ void DS18B20_Mode_IPU(uint8_t num)
 	}
   else if(num==2)
 	{
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_9,GPIO_PIN_SET);				
 		__HAL_RCC_GPIOA_CLK_ENABLE();
 		GPIO_InitStruct.Pin   = GPIO_PIN_9;
 		GPIO_InitStruct.Mode  = GPIO_MODE_INPUT;
@@ -53,12 +35,11 @@ void DS18B20_Mode_IPU(uint8_t num)
 	}
 	else if(num==3)
 	{
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_10,GPIO_PIN_SET);		
 		__HAL_RCC_GPIOA_CLK_ENABLE();
 		GPIO_InitStruct.Pin   = GPIO_PIN_10;
 		GPIO_InitStruct.Mode  = GPIO_MODE_INPUT;
 		GPIO_InitStruct.Pull  = GPIO_PULLUP;
-		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct); 					
+		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct); 		
 	}
 }
 
@@ -300,72 +281,6 @@ uint8_t DS18B20_ReadBit(uint8_t num)
 	return dat;
 }
 
-uint8_t DS18B20_Read2Bit(uint8_t num)
-{
-        uint8_t dat,i;
- if(num==1)
-	{         
-	   for(i=0;i<2;i++)
-	    {
-				dat=dat<<1;
-				
-		DS18B20_Mode_Out_PP(1);
-
-		HAL_GPIO_WritePin(GPIOB,GPIO_PIN_3,GPIO_PIN_RESET);
-        DS18B20_delay(10);
-        //DOUT_1;
-		DS18B20_Mode_IPU(1);
-        //Delay_us(2);
-        
-		if( HAL_GPIO_ReadPin(GPIOB,GPIO_PIN_3)==SET)
-                dat |= 0x01;
-        
-        DS18B20_delay(45);
-			}
-	}
-	else if(num==2)	
-	{         
-	   for(i=0;i<2;i++)
-	    {
-				dat=dat<<1;
-				
-		DS18B20_Mode_Out_PP(2);
-
-		HAL_GPIO_WritePin(GPIOA,GPIO_PIN_9,GPIO_PIN_RESET);
-        DS18B20_delay(10);
-        //DOUT_1;
-		DS18B20_Mode_IPU(1);
-        //Delay_us(2);
-        
-		if( HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_9)==SET)
-                dat |= 0x01;
-        
-        DS18B20_delay(45);
-			}
-	}
-	else if(num==3)	
-	{         
-	   for(i=0;i<2;i++)
-	    {
-				dat=dat<<1;
-				
-		DS18B20_Mode_Out_PP(3);
-
-		HAL_GPIO_WritePin(GPIOA,GPIO_PIN_10,GPIO_PIN_RESET);
-        DS18B20_delay(10);
-        //DOUT_1;
-		DS18B20_Mode_IPU(3);
-        //Delay_us(2);
-        
-		if( HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_10)==SET)
-                dat |= 0x01;
-        
-        DS18B20_delay(45);
-			}
-	}
-        return dat;
-}
-
 uint8_t DS18B20_ReadByte(uint8_t num)
 {
 	uint8_t i, j, dat = 0;        
@@ -541,53 +456,47 @@ void DS18B20_SkipRom(uint8_t num)
 
 float DS18B20_GetTemp_SkipRom (uint8_t num)
 {
-  uint8_t j=0;
-  uint8_t tpmsb, tplsb;
+        uint8_t tpmsb, tplsb;
 	short s_tem;
 	float f_tem;
 	
-do
-{	 
-					j++;
-		 if(DS18B20_Init(num)==0)
-		 {		
-			 	DS18B20_SkipRom(num);	
-	      DS18B20_WriteByte(0X44,num);    
-				ds18b20_connect_status=1;			 
-	      HAL_Delay(750);
-	      DS18B20_SkipRom (num);
-	      DS18B20_WriteByte(0XBE,num);                                
-					tplsb=DS18B20_ReadByte(num);
-			    tpmsb = DS18B20_ReadByte(num);        
-					
-					s_tem = tpmsb<<8;
-					s_tem = s_tem | tplsb;
-					
-					if( s_tem < 0 )  
-					{					
-						f_tem = (~s_tem+1) * -0.0625;        
-					}	
-					else
-					{
-						f_tem = s_tem * 0.0625;
-					}
-					
-			if(f_tem<-55 || f_tem>125)
-			{
-				ds18b20_connect_status=0;
-				f_tem=-409.5;
-			}		
-		}
-				else
-				{
-					ds18b20_connect_status=0;
-	//			user_main_printf("ds18b20 not connected\r");
-					f_tem=-409.5;
-					break;
-				}	
-		 }while(f_tem==85 && j<2);				
-		user_main_printf("DS18B20(%d) temp is %.1f ",num,f_tem);
+	
+	DS18B20_SkipRom(num);
+	DS18B20_WriteByte(0X44,num);                                
+	
+	HAL_Delay(750);
 
+	DS18B20_SkipRom (num);
+	DS18B20_WriteByte(0XBE,num);                                
+	
+	tplsb = DS18B20_ReadByte(num);                 
+	tpmsb = DS18B20_ReadByte(num); 
+	
+	if((tpmsb==5)&&(tplsb==80))     //1360= 00000101 01010000,tpmsb=00000101=5,tplsb=01010000=80;
+	{
+		DS18B20_SkipRom(num);
+		DS18B20_WriteByte(0X44,num);                                
+		
+		HAL_Delay(750);
+
+		DS18B20_SkipRom (num);
+		DS18B20_WriteByte(0XBE,num); 
+			
+		tplsb = DS18B20_ReadByte(num);                 
+		tpmsb = DS18B20_ReadByte(num);
+	}
+	
+	s_tem = tpmsb<<8;
+	s_tem = s_tem | tplsb;
+	
+        if( s_tem < 0 )                
+                f_tem = (~s_tem+1) * -0.0625;        
+        else
+                f_tem = s_tem * 0.0625;
+        
+	
+		user_main_printf("DS18B20(%d) temp is %.2f ",num,f_tem);
+
+	
 	return f_tem;         
 }
-

@@ -24,6 +24,7 @@
 #include "i2c.h"
 #include "iwdg.h"
 #include "usart.h"
+#include "rtc.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -31,10 +32,6 @@
 #include "at.h"
 #include "lowpower.h"
 #include "nbInit.h"
-#include "hw_rtc.h"
-//#include "low_power_manager.h"
-//#include "vcom.h"
-
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -70,7 +67,7 @@ static uint8_t  uart2_recieve_flag = 0;
 
 static uint8_t rxbuf_lp;
 static uint8_t lpuart_recieve_flag = 0;
-static uint32_t auto_rst_num=0;
+
 uint8_t rxbuf_u1 = 0; 	//usart1
 uint8_t rxDATA_u1[100]={0};
 uint8_t rxlen_u1 = 0;
@@ -139,8 +136,7 @@ int main(void)
 #ifndef ST_DEBUG
   MX_IWDG_Init();
 #endif
-  HW_RTC_Init( );
-	HW_RTC_SetTimerContext();
+  RTC_CLK_Config();
   MX_ADC_Init();
   MX_I2C1_Init();
   MX_USART1_UART_Init();
@@ -149,7 +145,7 @@ int main(void)
 	config_Get();
 	reboot_information_print();
 	product_information_print();
-
+	List_Init(sys.list);
 	led_on(1000);
 	HAL_Delay(3000);
 	HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
@@ -438,19 +434,6 @@ void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 {
 	HAL_IWDG_Refresh(&hiwdg);
-	
-  if(sys.auto_time !=255)
-	{		
-		auto_rst_num++;
-		if(auto_rst_num >= sys.auto_time*200 )
-		{
-		 NVIC_SystemReset();	
-		}	
-		if(auto_rst_num >= sys.auto_time*400 )
-		{
-		 NVIC_SystemReset();	
-		}		
-	}
 			if(controlMCU_flag==0)	
 {		
 #ifdef NBIOT	

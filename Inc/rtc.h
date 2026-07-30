@@ -32,14 +32,15 @@ extern "C" {
 
 /* USER CODE END Includes */
 
-//extern RTC_HandleTypeDef hrtc;
+extern RTC_HandleTypeDef hrtc;
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-//void MX_RTC_Init(void);
-
+void MX_RTC_Init(void);
+void RTC_CLK_Config(void);
+void RTC_TimeAndDate_Show(void); 
 /* USER CODE BEGIN Prototypes */
 
 /* USER CODE END Prototypes */

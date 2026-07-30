@@ -1,7 +1,6 @@
 #ifndef _at_h_
 #define _at_h_
 
-#include <stdbool.h>
 #include "stdio.h"
 #include "ctype.h"
 #include "string.h"
@@ -9,7 +8,7 @@
 #include "stm32l0xx_hal.h"
 #include "common.h"
 #include "flash_eraseprogram.h"
-#include <stdbool.h>
+
 /* AT Command strings. Commands start with AT */
 #define AT      	 "AT"
 #define MODEL			 "+MODEL"
@@ -43,13 +42,12 @@
 #define WEIGAP     "+WEIGAP"
 #define CDP     	 "+CDP"
 #define LDATA      "+LDATA"
-
+#define CUM      	 "+CUM" 		//Cache upload mechanism
 #define GETSENSORVALUE      "+GETSENSORVALUE"
 #define FBAND      "+FBAND" 	//Automatically modify the frequency band
 #define DNSCFG     "+DNSCFG"	//DNS Server
 #define DIS_CTL     "+DIS_CTL"
 #define CSQTIME     "+CSQTIME"
-#define AUTORST     "+AUTORST"
 /**********************************************/
 
 typedef enum
@@ -114,7 +112,8 @@ ATEerror_t at_pro_set(const char *param);
 ATEerror_t at_pro_get(const char *param);
 ATEerror_t at_cfm_set(const char *param);
 ATEerror_t at_cfm_get(const char *param);
-
+ATEerror_t at_cum_set(const char *param);
+ATEerror_t at_cum_get(const char *param);
 ATEerror_t at_rxdl_set(const char *param);
 ATEerror_t at_rxdl_get(const char *param);
 
@@ -145,9 +144,6 @@ ATEerror_t at_getsensorvalue_set(const char *param);
 
 ATEerror_t at_csqtime_set(const char *param);
 ATEerror_t at_csqtime_get(const char *param);
-
-ATEerror_t at_autorst_get(const char *param);
-ATEerror_t at_autorst_set(const char *param);
 /*Other*/
 char *rtrim(char *str);
 uint8_t hexDetection(char* str);
@@ -388,6 +384,17 @@ static const struct ATCommand_s ATCommand[] =
     .set = at_cfm_set,
     .run = at_return_error,
   },
+			/** AT+CUM **/	
+	{
+    .string = AT CUM,
+		.size_string = sizeof(CUM) - 1,
+#ifndef NO_HELP
+    .help_string = AT CUM "     : Get or Set cache upload mechanism (0: Off 1: On)",
+#endif
+    .get = at_cum_get,
+    .set = at_cum_set,
+    .run = at_return_error,
+  },
 			/** AT+RXDL **/	
 	{
     .string = AT RXDL,
@@ -431,6 +438,17 @@ static const struct ATCommand_s ATCommand[] =
     .get = at_ext_get,
     .set = at_ext_set,
     .run = at_return_error,
+  },
+			/** AT+CDP **/	
+	{
+    .string = AT CDP,
+		.size_string = sizeof(CDP) - 1,
+#ifndef NO_HELP
+    .help_string = AT CDP "     : Read or Clear cached data",
+#endif
+    .get = at_return_error,
+    .set = at_cdp_set,
+    .run = at_cdp_run,
   },
 	/** AT+FBAND **/	
 	{
@@ -496,17 +514,6 @@ static const struct ATCommand_s ATCommand[] =
 #endif
     .get = at_csqtime_get,
     .set = at_csqtime_set,
-    .run = at_return_error,
-  },
-				/** AT+AUTORST **/	
-	{
-    .string = AT AUTORST,
-		.size_string = sizeof(AUTORST) - 1,
-#ifndef NO_HELP
-    .help_string = AT AUTORST "  : Get or set the automatic reset time ",
-#endif
-    .get = at_autorst_get,
-    .set = at_autorst_set,
     .run = at_return_error,
   },
 };

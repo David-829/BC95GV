@@ -57,7 +57,7 @@ NB_TaskStatus nb_UDP_open_get(const char* param)
   */
 NB_TaskStatus nb_UDP_send_run(const char* param)
 {
-	NBTask[_AT_UDP_SEND].try_num = 1;
+	NBTask[_AT_UDP_SEND].try_num = 2;
 	NBTask[_AT_UDP_SEND].set(param);
 	while(NBTask[_AT_UDP_SEND].try_num--)
 	{

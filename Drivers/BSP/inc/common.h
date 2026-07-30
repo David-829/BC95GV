@@ -41,7 +41,7 @@
  * @retval None
  */
 
-#define AT_VERSION_STRING 	"v1.4.3"
+#define AT_VERSION_STRING 	"v1.4.0"
 #define stack 							"D-BC95-003"
 
 #define COAP_PRO  0x01
@@ -59,6 +59,15 @@ typedef enum
  model6 ,
 }model;
 
+typedef struct Node
+{
+	uint8_t num;								//
+	uint8_t data_valid_flag;		//Data valid flag 
+	int Timestamp;							//Timestamp 
+	char* data;									//DATA
+	struct Node *next;					//Point to the next node 
+}Node,*LinkedList;
+
 typedef struct
 {
 	uint16_t len;
@@ -70,6 +79,7 @@ typedef struct
 	uint8_t*		pwd;		   	 		//System password
 	uint8_t			pwd_flag;		 		//Password correct flag
 	uint8_t			fdr_flag;		 		//FDR flag
+	uint8_t			cum_flag;		 		//Cache upload mechanism flag
 	uint8_t  		exit_flag;		 	//System external interrupt 
 	uint8_t  		mod;				   	//mode
 	uint8_t  		inmod;			   	//Interrupt mode
@@ -79,11 +89,10 @@ typedef struct
 	uint8_t  		protocol;		 		//protocol
 	uint8_t  		cfm;					 	//Confirm mode flag
 	uint16_t 		rxdl;				 		//Receiving time
-
+	uint8_t    	list_flag;
 	uint8_t     nband_flag;
   uint8_t     csq_time;	
-	uint8_t  		auto_time;		
-
+	LinkedList 	list;
 	USART				usart;
 }SYSTEM;
 
@@ -96,7 +105,7 @@ typedef struct
 	uint8_t  apn[37];
 	uint8_t  uri[41];
 	uint8_t  client[41];
-	uint8_t  uname[41];
+	uint8_t  uname[53];
 	uint8_t  pwd[129];
 	uint8_t  pubtopic[65];
 	uint8_t  subtopic[65];
@@ -138,7 +147,7 @@ void EX_GPIO_Init(uint8_t state);
 void led_on(uint16_t time);
 uint8_t i2c_device_detection(void);
 
-void txPayLoadDeal(SENSOR* Sensor);
+void txPayLoadDeal(SENSOR* Sensor,LinkedList L);
 void txPayLoadDeal2(SENSOR* Sensor);
 void rxPayLoadDeal(char* payload);
 int hexToint(char *str);
@@ -149,7 +158,14 @@ void new_firmware_update(void);
 uint8_t is_ipv4_addr(char *ip);
 char* Int2String(int num,char *str);
 
-
+LinkedList List_Init(LinkedList L);
+LinkedList createList(void);
+LinkedList printList(LinkedList L);
+LinkedList sortList(LinkedList L);
+LinkedList upLink_flash_clear(LinkedList L);
+LinkedList txCachePayLoadDeal(SENSOR* Sensor,LinkedList L);
+LinkedList upLink_fail_write(LinkedList L);
+LinkedList upLink_fail_read(LinkedList L);
 
 #endif 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

@@ -7,6 +7,7 @@ static uint32_t coap_parameters[32]={0};
 static uint32_t mqtt_parameters_basic[32]={0};
 static uint32_t mqtt_parameters_topic[32]={0};
 static uint32_t mqtt_parameters_pwd[32]={0};
+static uint32_t mqtt_parameters_client[32]={0};
 
 uint8_t getsensorvalue_flag=0;
 uint8_t controlMCU_flag=0;
@@ -197,7 +198,7 @@ ATEerror_t at_deui_set(const char *param)
 /************** 			AT+FDR		 **************/
 ATEerror_t at_fdr_run(const char *param)
 {
-
+	upLink_flash_clear(sys.list);
 	HAL_FLASHEx_DATAEEPROM_Unlock();
 	HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,EEPROM_USER_START_FDR_FLAG,0x01);//store fdr_flag
 	HAL_FLASHEx_DATAEEPROM_Lock();
@@ -312,7 +313,7 @@ ATEerror_t at_uname_get(const char *param)
 ATEerror_t at_uname_set(const char *param)
 {
 	char* pos = strchr(param,'=');
-	if(strlen(param) - (pos-param)-1 >40)
+	if(strlen(param) - (pos-param)-1 >52)
 	{
 		return AT_PARAM_ERROR;
 	}
@@ -498,6 +499,28 @@ ATEerror_t at_cfm_set(const char *param)
 	
   return AT_OK;
 }
+/************** 			AT+CUM		 **************/
+ATEerror_t at_cum_get(const char *param)
+{
+	if(keep)
+		printf(AT CUM"=");
+	printf("%c\r\n",sys.cum_flag);
+  return AT_OK;
+}
+
+ATEerror_t at_cum_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint8_t cum = param[(pos-param)+1];
+	if(cum != '0' && cum != '1')
+	{
+		return AT_PARAM_ERROR;
+	}
+	
+	sys.cum_flag = cum;
+	
+  return AT_OK;
+}
 /************** 			AT+RXDL		 **************/
 ATEerror_t at_rxdl_set(const char *param)
 {
@@ -585,6 +608,24 @@ ATEerror_t at_weight_GapValue_get(const char *param)
   return AT_OK;		
 }
 
+/************** 			AT+CDP		**************/
+ATEerror_t at_cdp_run(const char *param)
+{
+	printList(sys.list);
+	return AT_OK;
+}
+
+ATEerror_t at_cdp_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint8_t cdp = param[(pos-param)+1];
+	if(cdp != '0')
+	{
+		return AT_PARAM_ERROR;
+	}
+	upLink_flash_clear(sys.list);
+	return AT_OK;
+}
 
 /************** 			AT+EXT		**************/
 ATEerror_t at_ext_get(const char *param)
@@ -741,28 +782,6 @@ ATEerror_t at_csqtime_set(const char *param)
   return AT_OK;
 }
 
-/************** 			AT+AUTORST		 **************/
-ATEerror_t at_autorst_get(const char *param)
-{
-	if(keep)
-		printf("AT+AUTORST=");
-	printf("%d\r\n",sys.auto_time);
-  return AT_OK;
-}
-
-ATEerror_t at_autorst_set(const char *param)
-{
-	char* pos = strchr(param,'=');
-	uint8_t tdc = atoi((param+(pos-param)+1));
-	if(tdc > 0|| tdc<=255)
-	{
-	 sys.auto_time = tdc;
-	}
-  else
-		return AT_PARAM_ERROR;	
-	
-  return AT_OK;
-}
 
 /************** 		Other		 **************/
 char *rtrim(char* str)
@@ -792,11 +811,11 @@ void config_Set(void)
 	general_parameters[0]=sys.pwd[0]<<24 | sys.pwd[1]<<16 	| sys.pwd[2]<<8 | sys.pwd[3];
 	general_parameters[1]=sys.pwd[4]<<24 | sys.pwd[5]<<16 	| sys.pwd[6]<<8 | sys.pwd[7];
 	general_parameters[2]=sys.mod<<24    | sys.tdc;
-	general_parameters[3]=sys.inmod<<24  | sys.protocol<<16 | sys.cfm<<8 ;
+	general_parameters[3]=sys.inmod<<24  | sys.protocol<<16 | sys.cfm<<8 		| sys.cum_flag;
 	general_parameters[4]=sys.rxdl<<16   | sys.power_time;
 	general_parameters[5]=(int)(sensor.GapValue *10000);
 	general_parameters[6]=sensor.exit_count;
-	general_parameters[20]=sys.nband_flag<<24 |sys.auto_time<<16| sys.csq_time<<8|controlMCU_flag;
+	general_parameters[20]=sys.nband_flag<<24 | sys.csq_time<<8|controlMCU_flag;
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.deui);i=i+4,j++)
 			general_parameters[7+j]=user.deui[i+0]<<24 | user.deui[i+1]<<16 | user.deui[i+2]<<8 | user.deui[i+3];
@@ -813,14 +832,14 @@ void config_Set(void)
 	for(uint8_t i=0,j=0;i<strlen((char*)user.uri);i=i+4,j++)
 			coap_parameters[j]=user.uri[i+0]<<24 | user.uri[i+1]<<16 | user.uri[i+2]<<8 | user.uri[i+3];
 	
-	for(uint8_t i=0,j=0;i<strlen((char*)user.uname);i=i+4,j++)
-			mqtt_parameters_basic[j]=user.uname[i+0]<<24 | user.uname[i+1]<<16 | user.uname[i+2]<<8 | user.uname[i+3];
+	for(uint8_t i=0,j=0;i<strlen((char*)user.client);i=i+4,j++)
+			mqtt_parameters_basic[j]=user.client[i+0]<<24 | user.client[i+1]<<16 | user.client[i+2]<<8 | user.client[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.pwd);i=i+4,j++)
 			mqtt_parameters_pwd[j]=user.pwd[i+0]<<24 | user.pwd[i+1]<<16 | user.pwd[i+2]<<8 | user.pwd[i+3];
 	
-	for(uint8_t i=0,j=0;i<strlen((char*)user.client);i=i+4,j++)
-			mqtt_parameters_basic[22+j]=user.client[i+0]<<24 | user.client[i+1]<<16 | user.client[i+2]<<8 | user.client[i+3];
+	for(uint8_t i=0,j=0;i<strlen((char*)user.uname);i=i+4,j++)
+			mqtt_parameters_client[j]=user.uname[i+0]<<24 | user.uname[i+1]<<16 | user.uname[i+2]<<8 | user.uname[i+3];
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.pubtopic);i=i+4,j++)
 			mqtt_parameters_topic[j]=user.pubtopic[i+0]<<24 | user.pubtopic[i+1]<<16 | user.pubtopic[i+2]<<8 | user.pubtopic[i+3];
@@ -831,6 +850,7 @@ void config_Set(void)
 	FLASH_erase(FLASH_USER_START_ADDR_CONFIG,(FLASH_USER_END_ADDR - FLASH_USER_START_ADDR_CONFIG) / FLASH_PAGE_SIZE);
 	FLASH_program(FLASH_USER_START_ADDR_CONFIG,general_parameters, sizeof(general_parameters)/4);
 	FLASH_program(FLASH_USER_START_SERVADDR_ADD,servaddr_parameters, sizeof(servaddr_parameters)/4);
+	FLASH_program(FLASH_USER_START_MQTT_CLIENT,mqtt_parameters_client, sizeof(mqtt_parameters_client)/4);	
 	FLASH_program(FLASH_USER_START_COAP,coap_parameters, sizeof(coap_parameters)/4);
 	FLASH_program(FLASH_USER_START_MQTT_BASIC,mqtt_parameters_basic, sizeof(mqtt_parameters_basic)/4);
 	FLASH_program(FLASH_USER_START_MQTT_TOPIC,mqtt_parameters_topic, sizeof(mqtt_parameters_topic)/4);
@@ -879,7 +899,9 @@ void config_Get(void)
 	if(sys.cfm != '0' && sys.cfm != '1')
 		sys.cfm = '0';
 	
-
+	sys.cum_flag = FLASH_read(add+12) & 0x000000FF;	
+	if(sys.cum_flag != '0' && sys.cum_flag != '1')
+		sys.cum_flag = '0';
 	
 	sys.power_time = FLASH_read(add+16)    & 0x0000FFFF;	
 	sys.rxdl       = FLASH_read(add+16)>>16& 0x0000FFFF;
@@ -899,10 +921,6 @@ void config_Get(void)
   sys.csq_time = FLASH_read(add+80)>>8 &0xFF;	
 	if(sys.csq_time==0)
 		sys.csq_time =5;	
-
-  sys.auto_time = FLASH_read(add+80)>>16 &0xFF;	
-	if(sys.auto_time==0)
-		sys.auto_time =24;	
 	
 	add = add+28;
 	for(uint8_t i=0,j=0;i<4;i++,j=j+4)
@@ -981,14 +999,14 @@ void config_Get(void)
 	for(uint8_t i=0,j=0;i<10;i++,j=j+4)
 	{
 		uint32_t temp   = FLASH_read(add+i*4);
-		user.uname[j] 	= (temp>>24) & 0x000000FF;
-		user.uname[j+1] = (temp>>16) & 0x000000FF;
-		user.uname[j+2] = (temp>>8)  & 0x000000FF;
-		user.uname[j+3] = (temp)     & 0x000000FF;
+		user.client[j] 	= (temp>>24) & 0x000000FF;
+		user.client[j+1] = (temp>>16) & 0x000000FF;
+		user.client[j+2] = (temp>>8)  & 0x000000FF;
+		user.client[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.uname) == 0)
+	if(strlen((char*)user.client) == 0)
 	{
-		sprintf((char*)user.uname, "%s", "NULL");
+		sprintf((char*)user.client, "%s", "NULL");
 	}
 	
 	//mqtt-pwd
@@ -1007,18 +1025,18 @@ void config_Get(void)
 	}
 
 	//mqtt-client
-	add = FLASH_USER_START_MQTT_BASIC+0x04*22;
-	for(uint8_t i=0,j=0;i<10;i++,j=j+4)
+	add = FLASH_USER_START_MQTT_CLIENT;
+	for(uint8_t i=0,j=0;i<13;i++,j=j+4)
 	{
 		uint32_t temp    = FLASH_read(add+i*4);		
-		user.client[j] 	 = (temp>>24) & 0x000000FF;
-		user.client[j+1] = (temp>>16) & 0x000000FF;
-		user.client[j+2] = (temp>>8)  & 0x000000FF;
-		user.client[j+3] = (temp)     & 0x000000FF;
+		user.uname[j] 	 = (temp>>24) & 0x000000FF;
+		user.uname[j+1] = (temp>>16) & 0x000000FF;
+		user.uname[j+2] = (temp>>8)  & 0x000000FF;
+		user.uname[j+3] = (temp)     & 0x000000FF;
 	}
-	if(strlen((char*)user.client) == 0)
+	if(strlen((char*)user.uname) == 0)
 	{
-		sprintf((char*)user.client, "%s", "NULL");
+		sprintf((char*)user.uname, "%s", "NULL");
 	}
 	//mqtt-pubtopic
 	add = FLASH_USER_START_MQTT_TOPIC;
