@@ -1,136 +1,106 @@
- /******************************************************************************
-  * @file    soil.c
-  * @author  MCD Application Team
-  * @version V1.1.0
-  * @date    10-April-2020
-  * @brief   manages the sensors on the application
-  ******************************************************************************
-  * @attention
-  *
-  * <h2><center>&copy; Copyright (c) 2017 STMicroelectronics International N.V. 
-  * All rights reserved.</center></h2>
-  *
-  * Redistribution and use in source and binary forms, with or without 
-  * modification, are permitted, provided that the following conditions are met:
-  *
-  * 1. Redistribution of source code must retain the above copyright notice, 
-  *    this list of conditions and the following disclaimer.
-  * 2. Redistributions in binary form must reproduce the above copyright notice,
-  *    this list of conditions and the following disclaimer in the documentation
-  *    and/or other materials provided with the distribution.
-  * 3. Neither the name of STMicroelectronics nor the names of other 
-  *    contributors to this software may be used to endorse or promote products 
-  *    derived from this software without specific written permission.
-  * 4. This software, including modifications and/or derivative works of this 
-  *    software, must execute solely and exclusively on microcontroller or
-  *    microprocessor devices manufactured by or for STMicroelectronics.
-  * 5. Redistribution and use of this software other than as permitted under 
-  *    this license is void and will automatically terminate your rights under 
-  *    this license. 
-  *
-  * THIS SOFTWARE IS PROVIDED BY STMICROELECTRONICS AND CONTRIBUTORS "AS IS" 
-  * AND ANY EXPRESS, IMPLIED OR STATUTORY WARRANTIES, INCLUDING, BUT NOT 
-  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A 
-  * PARTICULAR PURPOSE AND NON-INFRINGEMENT OF THIRD PARTY INTELLECTUAL PROPERTY
-  * RIGHTS ARE DISCLAIMED TO THE FULLEST EXTENT PERMITTED BY LAW. IN NO EVENT 
-  * SHALL STMICROELECTRONICS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-  * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-  * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, 
-  * OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF 
-  * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING 
-  * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-  * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-  *
-  ******************************************************************************
-  */
-  
-  /* Includes ------------------------------------------------------------------*/
-
 #include "soil.h"
 
-static uint8_t receive_data[20] = {0};
+static uint8_t receive_data_1[15] = {0};
+
 static uint8_t send_buff[10] = {0xFE,0x03 ,0x00 ,0x00,0x00 ,0x03 ,0x11 ,0xC4};
 
 void SOIL_Rest(void)
 {
-	memset(receive_data,0,sizeof(receive_data));
+	memset(receive_data_1,0,sizeof(receive_data_1));
 }
 
-void SOIL_Init(void)
+void SOIL_Init(void (*uart_init)(void),void (*uart_485_enable)(void))
 {
-//	MX_USART1_UART_Init();
-//	HAL_UART_MspInit(&huart1);
+	SOIL_Rest();
+	uart_init();
+	if(uart_485_enable!=NULL)
+		uart_485_enable();
+}
+
+void SOIL_DeInit(void(*uart_disable)(void),void(*uart_485_disable)(void))
+{
+	uart_disable();
+	if(uart_485_disable!=NULL)
+		uart_485_disable();
+}
+
+uint8_t SOIL_Connection_Test(UART_HandleTypeDef *UartHandle,void (*GPIO_OUT_Set)(uint8_t state))
+{
+	uint8_t state=0;
+	GPIO_OUT_Set(1);//enable txs0102
+	HAL_Delay(100);
+	HAL_UART_Transmit(UartHandle,send_buff,8,10);
+	HAL_UART_Receive(UartHandle,&receive_data_1[0],11,100);	
+	GPIO_OUT_Set(0);//disable txs0102
 	
-	GPIO_InitTypeDef GPIO_InitStruct = {0};	
-	__HAL_RCC_GPIOA_CLK_ENABLE();
-	GPIO_InitStruct.Pin = GPIO_PIN_9|GPIO_PIN_10;
-	GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-	GPIO_InitStruct.Pull = GPIO_PULLUP;
-	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-	GPIO_InitStruct.Alternate = GPIO_AF4_USART1;
-	HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-}
-
-void SOIL_DeInit(void)
-{
-	GPIO_InitTypeDef GPIO_InitStruct = {0};
-	__HAL_RCC_GPIOA_CLK_ENABLE();
-  GPIO_InitStruct.Pin = GPIO_PIN_9 | GPIO_PIN_10;
-  GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-}
-
-void SOIL_getData(void)
-{
-	uint8_t error_num =0;
-	HAL_UART_Transmit(&huart1,send_buff,8,0xff);
-	while(receive_data[0]!=0xFE)
+	for(uint8_t i=1;i<11;i++)
 	{
-		HAL_UART_Receive(&huart1,receive_data,1,0xff);
-		if((error_num++)>2)
-			return;
+		if(receive_data_1[i]==0x03 && receive_data_1[i-1]==0xFE)
+		{
+			state=1;
+			break;
+		}
 	}
+
+	return state;
+}
+
+void SOIL_getData(UART_HandleTypeDef *UartHandle,void (*GPIO_OUT_Set)(uint8_t state))
+{
+	GPIO_OUT_Set(1);//enable txs0102					
+	HAL_Delay(100);
+	HAL_UART_Transmit(UartHandle,send_buff,8,10);
 	
-	HAL_UART_Receive(&huart1,&receive_data[1],10,0xff);
+	uint32_t time_out = HAL_GetTick();
+	while(receive_data_1[0] != 0xFE && HAL_GetTick()-time_out<1000)
+	{
+		HAL_UART_Receive(UartHandle,&receive_data_1[0],1,10);
+	}
+	HAL_UART_Receive(UartHandle,&receive_data_1[1],10,100);
+
+	SOIL_Data_Read((char*)receive_data_1);
+	SOIL_Crc_Check();
+
+	GPIO_OUT_Set(0);//disable txs0102	
 }
 	
-float SOIL_Data_processing(uint8_t opt)
+uint16_t SOIL_Data_processing(uint8_t opt)
 {
-	if(SOIL_Crc_Check() != HAL_OK)	return 0.0;
-
 	if(opt == 0)
-	{
-		printf("hum_soil:%.2f\r\n",((int)(receive_data[3]<<8 | receive_data[4]))/100.00);
-		return ((int)(receive_data[3]<<8 | receive_data[4]))/100.00;
+	{		
+		user_main_printf("water_soil:%.2f",(receive_data_1[3]<<8 | receive_data_1[4])/100.0);		
+		return ((uint16_t)(receive_data_1[3]<<8 | receive_data_1[4]));
 	}
 	else if(opt == 1) 
 	{
-		printf("temp_soil:%.2f\r\n",((int)(receive_data[5]<<8 | receive_data[6]))/100.00);
-		return ((int)(receive_data[5]<<8 | receive_data[6]))/100.00;
+		user_main_printf("temp_soil:%.2f",(receive_data_1[5]<<8 | receive_data_1[6])/100.0);
+		return ((uint16_t)(receive_data_1[5]<<8 | receive_data_1[6]));
 	}
 	else if(opt == 2)
 	{
-		printf("ecl_soil:%d\r\n",((int)(receive_data[7]<<8 | receive_data[8])));
-		return ((int)(receive_data[7]<<8 | receive_data[8]));
+		user_main_printf("conduct_soil:%d",(receive_data_1[7]<<8 | receive_data_1[8]));
+		return ((uint16_t)(receive_data_1[7]<<8 | receive_data_1[8]));
 	}
 	return 0.0;
 }
 
-void SOIL_Data_Read(void)
+void SOIL_Data_Read(char* data)
 {	
-	user_main_printf("HEX:%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\r\n",
-            receive_data[0], receive_data[1], receive_data[2], receive_data[3], receive_data[4], receive_data[5], 
-	receive_data[6], receive_data[7], receive_data[8], receive_data[9], receive_data[10]);
+	user_main_debug("HEX:%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\r\n",
+									data[0], data[1], data[2], data[3], data[4], data[5], 
+									data[6], data[7], data[8], data[9], data[10]);
 }
 
 uint8_t SOIL_Crc_Check(void)
 {	
-	uint16_t crc = GetCRC16(receive_data,9);
-	if((crc &0xFFFF) == ((receive_data[9]<<8) |receive_data[10]))
+	uint16_t crc = GetCRC16((uint8_t*)receive_data_1,9);
+	if(crc  == ((receive_data_1[9]<<8) |receive_data_1[10]) )
 		return HAL_OK;
 	else
+	{
+		memset(receive_data_1,0,11);
 		return !HAL_OK;
+	}
 }
 
 static uint16_t GetCRC16(uint8_t *ptr,  uint8_t len)
@@ -202,3 +172,22 @@ static uint16_t GetCRC16(uint8_t *ptr,  uint8_t len)
     }  
     return ((crch<<8) | crcl);  
 } 
+
+void rank(float arr[], int len)
+{    
+	int i = 0;
+	int j = 0;
+	int temp = 0;
+	for (i = 0; i < len-1; i++)
+	{
+		for (j =i+1; j < len; j++)
+		{
+			if (arr[i] < arr[j])
+			{
+				temp = arr[i];
+				arr[i] = arr[j];
+				arr[j] = temp;
+			}
+		}
+	}
+}

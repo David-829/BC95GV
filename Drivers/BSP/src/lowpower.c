@@ -19,8 +19,8 @@ void LPM_EnterStopMode(void (*Clock_Config)(void))
   __HAL_PWR_CLEAR_FLAG(PWR_FLAG_WU);
 	/* Enter Stop Mode */	
   HAL_PWR_EnterSTOPMode(PWR_LOWPOWERREGULATOR_ON, PWR_STOPENTRY_WFI);
-	
-	Clock_Config();
+
+//	Clock_Config();
 	
 	HAL_ResumeTick();
 }

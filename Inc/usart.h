@@ -29,10 +29,10 @@ extern "C" {
 
 /* USER CODE BEGIN Includes */
 #include "stdio.h"
-//#include "stdarg.h"
 /* USER CODE END Includes */
 
 extern UART_HandleTypeDef hlpuart1;
+extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN Private defines */
@@ -41,15 +41,25 @@ extern UART_HandleTypeDef huart2;
 #define  UART2_ENABLE_RE()       huart2.Instance->CR1|= (uint32_t)0x0004	            
 #define  UART2_DISABLE_RE()      huart2.Instance->CR1&= (~(uint32_t)0x0004) 
 
+#define  UART1_ENABLE_RE()       huart1.Instance->CR1|= (uint32_t)0x0004	            
+#define  UART1_DISABLE_RE()      huart1.Instance->CR1&= (~(uint32_t)0x0004) 
+
 void My_UARTEx_StopModeWakeUp(UART_HandleTypeDef* uartHandle);
+void uart1_Init(void);
+void uart1_IoDeInit(void);
 /* USER CODE END Private defines */
 
 void MX_LPUART1_UART_Init(void);
+void MX_USART1_UART_Init(void);
 void MX_USART2_UART_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 
-#define user_main_printf(format, ...) 	printf("[%d]" format "\r\n",HAL_GetTick(),##__VA_ARGS__)
+#define user_main_printf(format, ...) do{																							\
+																				uint32_t time = HAL_GetTick();								\
+																				printf("[%d]", time);													\
+																				printf( format "\r\n", ##__VA_ARGS__);				\
+																			}while(0)
 			
 //#define USER_MAIN_DEBUG			
 
@@ -57,10 +67,12 @@ void MX_USART2_UART_Init(void);
 	#define user_main_info(format, ...) 	printf("[main info]" format "\r\n", ##__VA_ARGS__)
 	#define user_main_debug(format, ...)  printf("[main debug]" format "\r\n", ##__VA_ARGS__)
 	#define user_main_error(format, ...)  printf("[main error]" format "\r\n",##__VA_ARGS__)
-#else
+	#define user_main_noln(format, ...)   printf(" " format ,##__VA_ARGS__)
+#else		
 	#define user_main_info(format, ...)
 	#define user_main_debug(format, ...)
 	#define user_main_error(format, ...)
+	#define user_main_noln(format, ...)
 #endif
 
 /* USER CODE END Prototypes */
