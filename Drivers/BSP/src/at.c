@@ -107,7 +107,7 @@ ATEerror_t at_mod_set(const char *param)
 	}
 	else if(mod == model3)
 	{
-		printf("\r\n3 ADC ratiometric + I2C\r\n");
+		printf("\r\n3xADC + I2C mode\r\n");
 	}
 	else if(mod == model4)
 	{
@@ -781,6 +781,28 @@ ATEerror_t at_csqtime_set(const char *param)
   return AT_OK;
 }
 
+/************** 			AT+AUTORST		 **************/
+ATEerror_t at_autorst_get(const char *param)
+{
+	if(keep)
+		printf("AT+AUTORST=");
+	printf("%d\r\n",sys.auto_time);
+  return AT_OK;
+}
+
+ATEerror_t at_autorst_set(const char *param)
+{
+	char* pos = strchr(param,'=');
+	uint8_t tdc = atoi((param+(pos-param)+1));
+	if(tdc > 0|| tdc<=255)
+	{
+	 sys.auto_time = tdc;
+	}
+  else
+		return AT_PARAM_ERROR;	
+	
+  return AT_OK;
+}
 
 /************** 		Other		 **************/
 char *rtrim(char* str)
@@ -814,7 +836,7 @@ void config_Set(void)
 	general_parameters[4]=sys.rxdl<<16   | sys.power_time;
 	general_parameters[5]=(int)(sensor.GapValue *10000);
 	general_parameters[6]=sensor.exit_count;
-	general_parameters[20]=sys.nband_flag<<24 | sys.csq_time<<8|controlMCU_flag;
+	general_parameters[20]=sys.nband_flag<<24 |sys.auto_time<<16| sys.csq_time<<8|controlMCU_flag;
 	
 	for(uint8_t i=0,j=0;i<strlen((char*)user.deui);i=i+4,j++)
 			general_parameters[7+j]=user.deui[i+0]<<24 | user.deui[i+1]<<16 | user.deui[i+2]<<8 | user.deui[i+3];
@@ -919,6 +941,10 @@ void config_Get(void)
   sys.csq_time = FLASH_read(add+80)>>8 &0xFF;	
 	if(sys.csq_time==0)
 		sys.csq_time =5;	
+
+  sys.auto_time = FLASH_read(add+80)>>16 &0xFF;	
+	if(sys.auto_time==0)
+		sys.auto_time =24;	
 	
 	add = add+28;
 	for(uint8_t i=0,j=0;i<4;i++,j=j+4)

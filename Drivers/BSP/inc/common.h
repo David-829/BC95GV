@@ -92,6 +92,7 @@ typedef struct
 	uint8_t    	list_flag;
 	uint8_t     nband_flag;
   uint8_t     csq_time;	
+	uint8_t  		auto_time;		
 	LinkedList 	list;
 	USART				usart;
 }SYSTEM;

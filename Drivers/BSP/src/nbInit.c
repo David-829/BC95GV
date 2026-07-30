@@ -8,15 +8,11 @@ static uint8_t 	set_band_flag=0;
 uint8_t 	dns_id_flags=0;
 uint8_t 	tcp_flags=0;
 uint8_t 	bc35tobc95_flags=0;
-uint8_t 	start_uplink=0;
-extern uint8_t is_time_to_send;
 extern uint8_t downlink_twice_flags;
 extern uint8_t join_network_num;				  
 extern uint8_t join_network_flag;	
 extern uint8_t join_network_time;
 extern uint8_t join_network_timer;
-extern void OnTxTimerEvent( void );
-extern TimerEvent_t TxTimer;
 NB nb = {.net_flag=no_status,.recieve_flag=0,.usart.len=0,.usart.data=recieve_data,
 				 .imei={0},.imsi={0},.singal=0};
 
@@ -815,9 +811,7 @@ case _AT_CFUNOFF:{
 				if(NBTask[_AT_CFUNOFF].run(NULL) == NB_CMD_SUCC)
 				{
 				  *task = _AT_IDLE;
-				    TimerInit( &TxTimer, OnTxTimerEvent );
-            TimerSetValue( &TxTimer,  sys.tdc*1000); 
-            TimerStart( &TxTimer);				
+				  My_AlarmInit(sys.tdc,0);					
 					user_main_printf("Turn off the module receiving and sending RF function.");
           RTC_TimeTypeDef RTC_TimeStructure;
           RTC_DateTypeDef RTC_DateStructure;
@@ -876,7 +870,6 @@ case _AT_CSQ:{
 					led_on(500);
 					join_network_timer=0;
 					join_network_time=0;
-					is_time_to_send=0;
 				}
 				else
 				{
@@ -957,10 +950,7 @@ case _AT_UPLOAD_START:{
 				else if(sys.protocol == UDP_PRO)	{*task=_AT_UDP_SEND;}
 				else if(sys.protocol == MQTT_PRO)	{*task=_AT_MQTT_Config;}
 				else if(sys.protocol == TCP_PRO)	{*task=_AT_TCP_OPEN;tcp_flags=1;}
-			if(start_uplink == 0)	{TimerInit( &TxTimer, OnTxTimerEvent );
-                               TimerSetValue(&TxTimer,sys.tdc*1000); 
-                               TimerStart( &TxTimer);	}
-			  start_uplink =1;
+				if(sys.exit_flag == 0)	My_AlarmInit(sys.tdc,0);
 				user_main_printf("*****Upload start:%d*****",sys.uplink_count++);
 				txPayLoadDeal(&sensor,sys.list);
 				memset((char*)nb.usart.data,0,sizeof(nb.usart.data));	
@@ -1472,9 +1462,7 @@ case _AT_NRB:{
 				net_acc_status_led = 0;
 				nb.uplink_flag = no_status;
 				set_band_flag = 0;				
-          TimerInit( &TxTimer, OnTxTimerEvent );
-          TimerSetValue( &TxTimer,  sys.tdc*1000); 
-          TimerStart( &TxTimer);	
+				My_AlarmInit(sys.tdc,0);
 
 				break;
 			}

@@ -70,7 +70,7 @@ static uint8_t  uart2_recieve_flag = 0;
 
 static uint8_t rxbuf_lp;
 static uint8_t lpuart_recieve_flag = 0;
-uint8_t is_time_to_send=0;
+static uint32_t auto_rst_num=0;
 uint8_t rxbuf_u1 = 0; 	//usart1
 uint8_t rxDATA_u1[100]={0};
 uint8_t rxlen_u1 = 0;
@@ -93,8 +93,7 @@ uint8_t join_network_flag = 0;
 uint8_t join_network_time = 0;
 uint8_t join_network_timer = 0;
 /* USER CODE END PV */
-TimerEvent_t TxTimer;
-void OnTxTimerEvent( void );
+
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
@@ -231,21 +230,6 @@ if(controlMCU_flag==0)
 			NBTASK(&task_num);
 			getsensorvalue_flag = 0;
 		}
-			if(is_time_to_send==1 && nb.uplink_flag == no_status)
-	{			
-       if(nb.net_flag == no_status)
-	   {
-		   task_num = _AT_FLAG_INIT;
-		   is_time_to_send=0;
-	   }
-	   else if(nb.net_flag == success )
-	   {
-		   task_num = _AT_CSQ;
-		   nb.uplink_flag = send;
-		   is_time_to_send=0;
-	   }		
-	}	
-	LPM_DisableStopMode();	
 }
 #endif
 		
@@ -438,12 +422,35 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
 void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 {
-	 TimerIrqHandler( );
+			if(controlMCU_flag==0)	
+{	
+	if(nb.net_flag == no_status)
+		task_num = _AT_FLAG_INIT;
+	else if(nb.net_flag == success && nb.uplink_flag == no_status)
+	{
+		task_num = _AT_CSQ;
+		nb.uplink_flag = send;
+	}
+}	
+	LPM_DisableStopMode();
 }
 
 void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 {
 	HAL_IWDG_Refresh(&hiwdg);
+	
+  if(sys.auto_time !=255)
+	{		
+		auto_rst_num++;
+		if(auto_rst_num >= sys.auto_time*200 )
+		{
+		 NVIC_SystemReset();	
+		}	
+		if(auto_rst_num >= sys.auto_time*400 )
+		{
+		 NVIC_SystemReset();	
+		}		
+	}
 			if(controlMCU_flag==0)	
 {		
 #ifdef NBIOT	
@@ -513,16 +520,7 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 }	
 	My_AlarmInit(18,1);
 }
-void OnTxTimerEvent( void )
-{
-	is_time_to_send=1;
-  if(sys.exit_flag == 0)	
-		{
-			TimerInit( &TxTimer, OnTxTimerEvent );
-     TimerSetValue(&TxTimer,sys.tdc*1000); 
-     TimerStart( &TxTimer);	
-		}	
-}
+
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {	
 	if(GPIO_Pin == GPIO_PIN_14)

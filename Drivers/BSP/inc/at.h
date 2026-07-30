@@ -49,6 +49,7 @@
 #define DNSCFG     "+DNSCFG"	//DNS Server
 #define DIS_CTL     "+DIS_CTL"
 #define CSQTIME     "+CSQTIME"
+#define AUTORST     "+AUTORST"
 /**********************************************/
 
 typedef enum
@@ -145,6 +146,9 @@ ATEerror_t at_getsensorvalue_set(const char *param);
 
 ATEerror_t at_csqtime_set(const char *param);
 ATEerror_t at_csqtime_get(const char *param);
+
+ATEerror_t at_autorst_get(const char *param);
+ATEerror_t at_autorst_set(const char *param);
 /*Other*/
 char *rtrim(char *str);
 uint8_t hexDetection(char* str);
@@ -515,6 +519,17 @@ static const struct ATCommand_s ATCommand[] =
 #endif
     .get = at_csqtime_get,
     .set = at_csqtime_set,
+    .run = at_return_error,
+  },
+				/** AT+AUTORST **/	
+	{
+    .string = AT AUTORST,
+		.size_string = sizeof(AUTORST) - 1,
+#ifndef NO_HELP
+    .help_string = AT AUTORST "  : Get or set the automatic reset time ",
+#endif
+    .get = at_autorst_get,
+    .set = at_autorst_set,
     .run = at_return_error,
   },
 };
