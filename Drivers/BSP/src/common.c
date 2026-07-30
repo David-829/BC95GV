@@ -1,7 +1,6 @@
 #include "common.h"
 #include "nbInit.h"
-#include "time.h"
-#include <time.h>
+
 static uint8_t sys_pwd[10]={0};
 static char sensor_data[800]={0};
 float hum_value=0.0;
@@ -9,8 +8,6 @@ float tem_value=0.0;
 uint16_t ch4_value=0;
 extern uint16_t CH4_alarm_value;
 extern bool  CH4_Status;
-extern bool  door_Status;
-extern __IO bool ble_sleep_flags;
 SYSTEM sys    = {.pwd=sys_pwd};
 SENSOR sensor ={.data=sensor_data};
 USER user={0};
@@ -19,24 +16,18 @@ extern uint8_t at_downlink_flag;
 static char at_downlink_data[220]={0};
 extern uint8_t rxbuf_u1;
 extern TimerEvent_t greenflash_timer;
-uint8_t debugss=0;
 void product_information_print(void)
 {
 	printf("\r\nLiFY_CH4_01\r\n"
 										"Image Version: "AT_VERSION_STRING "\r\n"
 	                  "Protocol in Used: ");
 		printf("MQTT\r\n");
-		printf("Device Name=%s\r\n",user.client);
-	  printf("Device ID=%s\r\n",user.deviceid);
+		printf("Device ID=%s\r\n",user.client);
 	  printf("Product ID= %s\r\n",user.uname);
 		printf("AuthInfo= %s\r\n",user.pwd);
 		printf("Server IP & PORT= %s\r\n",user.add);
 		printf("BAT= %.2fV\r\n",getVoltage()/1000.0);	
 		printf("TDC, STDC= %d,%d\r\n",sys.tdc,sys.stdc);
-if(debugss ==1)
-	{
-	  printf("dragino_6601_ota\r\n");
-	}	
 }
 
 //void reboot_information_print(void)
@@ -222,75 +213,39 @@ void get_sensor_data(void)
 
 void txPayLoadDeal(SENSOR* Sensor)
 {	
-	if(ble_sleep_flags==1)
-	{
-		if((HAL_GPIO_ReadPin(DX_BT24_STATUS_PORT,DX_BT24_LINK_PIN)==1)||(HAL_GPIO_ReadPin(DX_BT24_STATUS_PORT,DX_BT24_WORK_PIN)==1))
-		{
-			HAL_Delay(50);					
-			printf("AT+PWRM2\r\n");			
-		}
-	}	
 	memset(Sensor->data,0,sizeof((char*)Sensor->data));
 	Sensor->data_len = 0;
 	Sensor->singal = nb.singal;
 	Sensor->ch4_data = ch4_value;
 	Sensor->batteryLevel_mV = getVoltage();
-	
-	strcat(Sensor->data,"{\"id\":123,");
-	strcat(Sensor->data,"\"dp\":{");
-  strcat(Sensor->data,"\"data\":[{");
-	strcat(Sensor->data,"\"v\":{");		
-	strcat(Sensor->data,"\"bat\":");
+
+	strcat(Sensor->data,"{\"Bat\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%.2f",(float)(Sensor->batteryLevel_mV/1000.0));
 
-	strcat(Sensor->data,",\"ch4\":");
+	strcat(Sensor->data,",\"CH4\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%d",Sensor->ch4_data);
 
-	strcat(Sensor->data,",\"temperature\":");
+	strcat(Sensor->data,",\"TEMPERATURE\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%.2f",Sensor->temSHT);
 
-	strcat(Sensor->data,",\"humidity\":");
+	strcat(Sensor->data,",\"HUMIDITY\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%.2f",Sensor->humSHT);
 	
-	strcat(Sensor->data,",\"csq\":");
+	strcat(Sensor->data,",\"CSQ\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%d",Sensor->singal);
 
-	strcat(Sensor->data,",\"relay\":");
+	strcat(Sensor->data,",\"RELAY\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%d",sys.power_time);
 	
-	strcat(Sensor->data,",\"tdc\":");
+	strcat(Sensor->data,",\"TDC\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%d",sys.tdc);
 
-	strcat(Sensor->data,",\"stdc\":");
+	strcat(Sensor->data,",\"STDC\":");
 	sprintf(Sensor->data+strlen(Sensor->data),"%d",sys.stdc);
 
-	strcat(Sensor->data,",\"status\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"\"%d\"",CH4_Status);	
+	strcat(Sensor->data,",\"Status\":");
+	sprintf(Sensor->data+strlen(Sensor->data),"\"%d\"}",CH4_Status);	
 
-	strcat(Sensor->data,",\"doorStatus\":");
-//	sprintf(Sensor->data+strlen(Sensor->data),"\"%d\"",HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_7));	
-	sprintf(Sensor->data+strlen(Sensor->data),"\"%d\"",door_Status);	
-	
-	strcat(Sensor->data,",\"deviceName\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"\"%s\"",user.client);		
-
-	strcat(Sensor->data,",\"deviceId\":");
-	sprintf(Sensor->data+strlen(Sensor->data),"\"%s\"",user.deviceid);	
-	
-	strcat(Sensor->data,",\"createdAt\":");
-			time_t rawtime;
-			struct tm *info;
-	    rawtime = sensor.time_stamp+28800;		
-      info = localtime( &rawtime );			
-      char mini[80];
-			strftime(mini, 80, "%Y/%m/%d %H:%M:%S", info);
-	sprintf(Sensor->data+strlen(Sensor->data),"\"%s\"",mini);		
-	strcat(Sensor->data,",}}],}");	
-
-		if(strlen(Sensor->data)%2==0)
-			strcat(Sensor->data,(char*)"\n");
-		
-	strcat(Sensor->data,"}");				
 	Sensor->data_len = strlen(Sensor->data)/2;
 
 	Sensor->data[strlen(Sensor->data)]=0x1A;
@@ -343,7 +298,7 @@ void rxPayLoadDeal(char* payload)
 			if(dataCom_len == 4)
 			{
 				int tdc=( dataCom[1]<<16 | dataCom[2]<<8 | dataCom[3] );
-				if(tdc-(sys.power_time/1000)-60>=60)
+				if(tdc >= 120 && tdc <= 0xFFFFFF)
 				{
 					sys.tdc = tdc;
 					config_Set();
@@ -354,7 +309,7 @@ void rxPayLoadDeal(char* payload)
 			if(dataCom_len == 4)
 			{
 				int stdc=( dataCom[1]<<16 | dataCom[2]<<8 | dataCom[3] );
-				if(stdc-(sys.power_time/1000)-60>=60)
+				if(stdc >= 120 && stdc <= 0xFFFFFF)
 				{
 					sys.stdc = stdc;
 					config_Set();
@@ -366,7 +321,7 @@ void rxPayLoadDeal(char* payload)
 			{
 				int tdc=( dataCom[1]<<16 | dataCom[2]<<8 | dataCom[3] );
 				int stdc=( dataCom[4]<<16 | dataCom[5]<<8 | dataCom[6] );
-					if((tdc-(sys.power_time/1000)-60>=60) && (stdc-(sys.power_time/1000)-60>=60))
+					if(tdc >= 120 && tdc <= 0xFFFFFF && stdc >= 120 && stdc <= 0xFFFFFF)
 				{
 					sys.tdc = tdc;
 					sys.stdc = stdc;
@@ -383,6 +338,14 @@ void rxPayLoadDeal(char* payload)
 			}
 			break;
 		case 0x05:
+			if(dataCom_len == 3)
+			{
+				uint16_t power_time=( dataCom[1]<<8 | dataCom[2] );
+				sys.power_time = power_time;
+				config_Set();
+			}			
+			break;
+		case 0x06:
 			if(dataCom_len == 3)
 			{
 				uint16_t power_time=( dataCom[1]<<8 | dataCom[2] );

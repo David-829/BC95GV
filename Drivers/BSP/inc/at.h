@@ -29,7 +29,6 @@
 #define APN        "+APN"
 
 #define DEVID	 	 "+DEVID"
-#define DEVNAME	 	 "+DEVNAME"
 #define PROID			 "+PROID"
 #define AUTHINFO				 "+AUTHINFO"
 #define PUBTOPIC	 "+PUBTOPIC"
@@ -86,9 +85,6 @@ ATEerror_t at_imsi_get(const char *param);
 
 ATEerror_t at_servaddr_get(const char *param);
 ATEerror_t at_servaddr_set(const char *param);
-
-ATEerror_t at_devid_get(const char *param);
-ATEerror_t at_devid_set(const char *param);
 
 ATEerror_t at_client_get(const char *param);
 ATEerror_t at_client_set(const char *param);
@@ -270,18 +266,7 @@ static const struct ATCommand_s ATCommand[] =
     .string = AT DEVID,
 		.size_string = sizeof(DEVID) - 1,
 #ifndef NO_HELP
-    .help_string = AT DEVID "  : Get or Set the device ID",
-#endif
-    .get = at_devid_get,
-    .set = at_devid_set,
-    .run = at_return_error,
-  },	
-		/** AT+DEVNAME **/	
-	{
-    .string = AT DEVNAME,
-		.size_string = sizeof(DEVNAME) - 1,
-#ifndef NO_HELP
-    .help_string = AT DEVNAME "  : Get or Set the MQTT clientID",
+    .help_string = AT DEVID "  : Get or Set the MQTT clientID",
 #endif
     .get = at_client_get,
     .set = at_client_set,

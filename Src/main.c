@@ -67,7 +67,7 @@
 #define ID2                 0x1FF80054
 #define ID3                 0x1FF80064
 
-uint8_t  rxbuf = 0;			
+static uint8_t  rxbuf = 0;			
 static uint16_t rxlen = 0;
 static uint8_t  rxDATA[300]={0};
 static uint8_t  uart2_recieve_flag = 0;
@@ -81,15 +81,12 @@ uint8_t rxDATA_u1[100]={0};
 uint8_t rxlen_u1 = 0;
 static uint8_t task_num = _AT_IDLE;			//NB task directory
 
-uint8_t error_num = 0;				    //Error count
+static uint8_t error_num = 0;				    //Error count
 uint8_t press_button_times=0;//Press the button times in a row fast
 uint8_t is_time_to_send=0;
 static uint8_t green_flash_num;
-static uint8_t yellow_flash_num;
-static bool yellow_flash_flag=false;
 static bool green_flash_flag=false;
 static uint8_t green_flash_flag2=0;
-static uint8_t yellow_flash_flag2=0;
 static uint8_t uplink_time_num = 0;
 extern uint8_t imsi_reset_flag;
 extern bool upload_Status;
@@ -113,12 +110,10 @@ TimerEvent_t PressButtonTimesLedTimer;
 TimerEvent_t PressButtonTimeoutTimer;
 TimerEvent_t greenTimer;
 TimerEvent_t greenflash_timer;
-TimerEvent_t yellowTimer;
 void LoraStartTx(void);
 void OnTxTimerEvent( void );
 void OnSTxTimerEvent( void );
 void OnGreenEvent( void );
-void OnyellowEvent( void );
 void Ongreenflash_timerEvent( void );
 void OnCheckBLETimesEvent(void);
 void GPIO_BLE_STATUS_Ioinit(void);
@@ -223,7 +218,7 @@ int main(void)
 				error_num++;
 			}
 	  }
-		if(error_num > 6 && nb.uplink_flag == no_status)
+		if(error_num > 6)
 		{
 			user_main_printf("Restart the module...");
 			task_num = _AT_NRB;
@@ -236,7 +231,7 @@ int main(void)
 		}
 		if(getsensorvalue_flag == 1&& nb.uplink_flag == no_status && sleep_status==0)
 		{
-			task_num = _AT_IMSI;
+			task_num = _AT_NRB3;
 			nb.uplink_flag = send;
 			NBTASK(&task_num);
 			getsensorvalue_flag = 0;
@@ -257,7 +252,7 @@ int main(void)
 	   }
 	   else if(nb.net_flag == success )
 	   {
-		   task_num = _AT_IMSI;
+		   task_num = _AT_NRB3;
 		   nb.uplink_flag = send;
 		   is_time_to_send=0;
 	   }		
@@ -271,7 +266,7 @@ int main(void)
 #endif
 		
 		USERTASK();
-
+	
 		 if(ble_sleep_command==1)
 	 {			
 			HAL_Delay(50);					
@@ -463,7 +458,7 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 	
 	if(nb.net_flag == fail && join_network_flag==1 && sleep_status==0)
 	{
-		task_num = _AT_CSQ;
+		task_num = _AT_NRB3;
     join_network_timer=1;
     join_network_flag=0;
 	}
@@ -618,31 +613,10 @@ if(green_flash_num>10)
   TimerStart( &greenTimer);
 }
 
-void OnyellowEvent( void )
-{
-	yellow_flash_num++;
-if(yellow_flash_num>10)	
-{
-	yellow_flash_flag=yellow_flash_flag^1;
-		if(yellow_flash_flag2<6)
-		{
-	    HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,yellow_flash_flag);
-		}
-			yellow_flash_flag2++;
-		if(yellow_flash_flag2==6)
-		{
-				  yellow_flash_num=0;
-			  yellow_flash_flag2=0;
-		}
-}
-	TimerSetValue( &yellowTimer,  200);
-  TimerStart( &yellowTimer);
-}
-
 void LoraStartTx(void)
 {
     TimerInit( &TxTimer, OnTxTimerEvent );
-    TimerSetValue( &TxTimer, (sys.tdc*1000-sys.power_time)); 
+    TimerSetValue( &TxTimer,  sys.tdc*1000); 
     OnTxTimerEvent();
 }
 void user_key_event(void)
@@ -658,31 +632,97 @@ void user_key_event(void)
 			TimerSetValue( &PressButtonTimeoutTimer, 5000);
 			TimerStart( &PressButtonTimeoutTimer );
 		}
-	
+		
+		press_button_times++;
+
 		HAL_GPIO_WritePin(LED_RGB_PORT_STATUS, LED_GREEN_STATUS, GPIO_PIN_SET);
 
 		uint32_t currentTime = TimerGetCurrentTime();		
 		
 		while(HAL_GPIO_ReadPin(GPIO_USERKEY_PORT,GPIO_USERKEY_PIN)==GPIO_PIN_RESET)
 		{				
-			if(TimerGetElapsedTime(currentTime) >= 3000)//system reset,Activation Mode
+			if(TimerGetElapsedTime(currentTime) >= 1000 && TimerGetElapsedTime(currentTime) < 3000)//send
+			{			
+			  user_key_duration=1;
+			}			
+			else if(TimerGetElapsedTime(currentTime) >= 3000)//system reset,Activation Mode
 			{ 
-					
+        press_button_times=0;					
 				for(int i=0;i<10;i++)
 				{
 					HAL_GPIO_TogglePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS);
 					HAL_Delay(100);
 				}
-				user_key_duration=1;
+				user_key_duration=3;
 				break;
 			}			
     }		
 			
 		HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
 
+		if(press_button_times==5)
+		{	
+			press_button_times=0;
+			user_key_duration=2;
+		}
+
 		switch(user_key_duration)
 		{
-			case 1://system reset,Activation Mode
+			case 1:
+			{
+				user_key_duration=0;
+
+				  GPIO_InitTypeDef GPIO_InitStruct = {0};
+          __HAL_RCC_GPIOA_CLK_ENABLE();
+				  GPIO_InitStruct.Pin = GPIO_PIN_12;
+          GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+          GPIO_InitStruct.Pull = GPIO_NOPULL;
+          HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+	      	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_12,GPIO_PIN_RESET);					
+			    HAL_Delay(200);	 
+	      	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_12,GPIO_PIN_SET);				
+			    TimerSetValue( &CheckBLETimesTimer,  60000); 
+				  TimerStart( &CheckBLETimesTimer);
+				  ble_sleep_flags=0;
+				
+				if(sleep_status==0 && nb.uplink_flag == no_status)
+				{
+					TimerStop(&TxTimer);
+					TimerSetValue( &TxTimer,  sys.tdc*1000);
+					TimerStart(&TxTimer);
+					is_time_to_send=1;
+				}
+				break;
+			}
+			
+			case 2://sleep
+			{
+				sleep_status=1;
+			  TimerStop(&CheckBLETimesTimer);
+				TimerStop(&TxTimer);
+				TimerStop(&STxTimer);
+			  task_num = _AT_CFUNOFF;	
+			  NBTASK(&task_num);	
+				
+				
+				HAL_Delay(500);
+				TimerInit( &PressButtonTimesLedTimer, OnPressButtonTimesLedEvent );
+				TimerSetValue( &PressButtonTimesLedTimer, 5000);
+				HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_RED_STATUS,GPIO_PIN_SET); 
+				TimerStart( &PressButtonTimesLedTimer );
+				
+				ble_sleep_command=0;
+				ble_sleep_flags=1;	
+        HAL_Delay(50);	 			
+			  printf("AT+PWRM2\r\n");
+				HAL_Delay(100);	 
+				printf("SLEEP\r\n");				
+								
+				user_key_duration=0;					
+				break;
+			}
+			
+			case 3://system reset,Activation Mode
 			{
 				user_key_duration=0;
 	      NVIC_SystemReset();	

@@ -93,7 +93,6 @@ typedef struct
 	uint8_t  subtopic[129];
 	uint8_t  imsi[16];
 	uint8_t  imsi2[16];
-	uint8_t  deviceid[16];
 }USER;
 
 typedef struct

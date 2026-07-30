@@ -59,10 +59,10 @@ void Error_Handler(void);
 
 /* Private defines -----------------------------------------------------------*/
 #define LED_RGB_PORT_STATUS   GPIOB
-#define LED_GREEN_STATUS    GPIO_PIN_15
+#define LED_GREEN_STATUS    GPIO_PIN_13
 #define LED_BLUE_STATUS     GPIO_PIN_12
-#define LED_YELLOW_STATUS   GPIO_PIN_13
-#define LED_RED_STATUS      GPIO_PIN_14
+#define LED_YELLOW_STATUS   GPIO_PIN_14
+#define LED_RED_STATUS      GPIO_PIN_15
 
 #define LED_RGB_PORT_BAT   GPIOA
 #define LED_GREEN_BAT    GPIO_PIN_13

@@ -9,25 +9,22 @@ extern uint8_t join_network_num;
 extern uint8_t join_network_flag;	
 extern uint8_t join_network_time;
 extern uint8_t join_network_timer;
-extern uint8_t error_num;
+
 extern uint8_t is_time_to_send;
 extern uint8_t sleep_status;
-extern uint8_t  rxbuf;
+
 static uint8_t resend_flag = 0;
 uint8_t read_flag = 0;
 bool  upload_Status=false;
 bool  succes_Status=false;
-bool  door_Status=false;
 extern bool  CH4_Status;
 uint8_t reupload_time = 0;
 extern void OnTxTimerEvent( void );
 extern void OnSTxTimerEvent( void );
 extern void OnGreenEvent( void );
-extern void OnyellowEvent( void );
 extern TimerEvent_t TxTimer;
 extern TimerEvent_t STxTimer;
 extern TimerEvent_t greenTimer;
-extern TimerEvent_t yellowTimer;
 
 NB nb = {.net_flag=no_status,.recieve_flag=0,.usart.len=0,.usart.data=recieve_data,
 				 .imei={0},.imsi={0},.singal=0};
@@ -665,6 +662,22 @@ NB_TaskStatus nb_nrb2_run(const char* param)
 	return NBTask[_AT_NRB2].nb_cmd_status;
 }
 
+NB_TaskStatus nb_nrb3_run(const char* param)
+{
+	NBTask[_AT_NRB3].try_num = 3;
+	while(NBTask[_AT_NRB3].try_num--)
+	{
+		if(nb_at_send(&NBTask[_AT_NRB3]) == NB_CMD_SUCC )
+		{
+			NBTask[_AT_NRB3].nb_cmd_status = NB_CMD_SUCC;
+			break;
+		}
+		else
+			NBTask[_AT_NRB3].nb_cmd_status = NB_CMD_FAIL;
+	}
+	return NBTask[_AT_NRB3].nb_cmd_status;
+}
+
 /**
 	* @brief  NB task
   * @param  Task instruction code
@@ -698,7 +711,7 @@ case _AT_NRB2:{
 				{
 					at_state = _AT_ERROR;			
 					user_main_printf("No response when shutting down");	
-				}			
+				}	
 			}				
 			break;		
 case _ATE:{
@@ -731,8 +744,6 @@ case _AT_IMEI:{
 					at_state = _AT_ERROR;
 					user_main_printf("Failed to read IMEI number.");
 				}
-							  MX_USART2_UART_Init();
-		    HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);	
 			}
 			break;			
 case _AT_IMSI:{
@@ -767,13 +778,13 @@ case _AT_IMSI:{
 								if(CH4_Status==true)
 			         {
 			           TimerInit( &STxTimer, OnSTxTimerEvent );
-                 TimerSetValue( &STxTimer,  (sys.stdc*1000-sys.power_time)); 
+                 TimerSetValue( &STxTimer,  sys.stdc*1000); 
                  TimerStart( &STxTimer);	
 			         }
 			          else
 			         {
 					       TimerInit( &TxTimer, OnTxTimerEvent );
-                 TimerSetValue( &TxTimer,  (sys.tdc*1000-sys.power_time)); 
+                 TimerSetValue( &TxTimer,  sys.tdc*1000); 
                  TimerStart( &TxTimer);	
 			         }
 							}
@@ -840,7 +851,7 @@ case _AT_CFUNOFF:{
 					if(sleep_status==0)
 					{
 				    TimerInit( &TxTimer, OnTxTimerEvent );
-            TimerSetValue( &TxTimer,  (sys.tdc*1000-sys.power_time)); 
+            TimerSetValue( &TxTimer,  sys.tdc*1000); 
             TimerStart( &TxTimer);						
 					}						
 					user_main_printf("Turn off the module receiving and sending RF function.");
@@ -850,21 +861,18 @@ case _AT_CFUNOFF:{
 					at_state = _AT_ERROR;
 					*task = _AT_IDLE;
 				}
-				 TimerStop( &yellowTimer);	
-		     HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
-         led_off_bat();				
 			}
 			break;
 case _AT_NCONFIG:{
 				if(NBTask[_AT_NCONFIG].run(NULL) == NB_CMD_SUCC)
 				{
-					*task=_AT_GETDATA;
+					*task=_AT_CSQ;
 					user_main_printf("Set automatic network access successfully.");
 				}
 				else
 				{
 					at_state = _AT_ERROR;
-					*task=_AT_GETDATA;
+					*task=_AT_CSQ;
 					user_main_printf("Failed to set up automatic network access.");
 				}
 			}
@@ -875,8 +883,6 @@ case _AT_CSQ:{
 				user_main_printf("Signal Strength:%d",nb.singal);
 				if(NBTask[_AT_CSQ].nb_cmd_status == NB_CMD_SUCC)
 				{
-				 TimerStop( &yellowTimer);	
-		     HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_YELLOW_STATUS,GPIO_PIN_RESET);
 					*task=(net_acc_status_led == 0)?_AT_CPSMS:_AT_CCLK;				
 					nb.net_flag = success;
 					if(net_acc_status_led == 0)
@@ -894,9 +900,6 @@ case _AT_CSQ:{
 					*task = _AT_IDLE;	
 				  join_network_flag=1;
 					nb.net_flag = fail;
-				 TimerInit( &yellowTimer, OnyellowEvent );
-         TimerSetValue( &yellowTimer,  200); 
-         TimerStart( &yellowTimer);
 				}
 			}
 			break;			
@@ -924,7 +927,7 @@ case _AT_QDNSCFG:{
 				else 
 					user_main_printf("DNS configuration failed");	
 				HAL_Delay(3000);						
-				*task=_AT_UPLOAD_START;
+				*task=_AT_GETDATA;
 			}
 			break;
 case _AT_GETDATA:{
@@ -937,8 +940,8 @@ case _AT_GETDATA:{
 			   TimerStop( &greenTimer);	
 		     HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
 		     sht31Data();
-	       door_Status=~(HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_7))&0x01;
-				*task=_AT_CSQ;
+	
+				*task=_AT_UPLOAD_START;
 			}
 			break;
 case _AT_CCLK:{
@@ -948,8 +951,20 @@ case _AT_CCLK:{
 					user_main_printf("Failed to get time");
 				}		
 				
-				*task=_AT_UPLOAD_START;
+				*task=_AT_IMSI;
 			}
+			break;
+case _AT_NRB3:{
+				if(NBTask[_AT_NRB3].run(NULL) == NB_CMD_SUCC)
+				{
+					*task = _AT_CSQ;
+				}
+				else
+				{
+					at_state = _AT_ERROR;			
+					user_main_printf("No response when shutting down");	
+				}	
+			}				
 			break;
 case _AT_UPLOAD_START:{
 				nb.uplink_flag = send;
@@ -1109,7 +1124,6 @@ case _AT_UPLOAD_END:
 			user_main_printf("*****End of upload*****\r\n");	
 			memset((char*)nb.usart.data,0,sizeof(nb.usart.data));
 			nb.uplink_flag = no_status;
-      error_num=0;
       upload_Status=false;
 			TimerStop( &greenTimer);
 		  HAL_GPIO_WritePin(LED_RGB_PORT_STATUS,LED_GREEN_STATUS,GPIO_PIN_RESET);
@@ -1136,27 +1150,15 @@ case _AT_UPLOAD_END:
 					led_off_red();
 				  led_off_bat();
 			    TimerInit( &STxTimer, OnSTxTimerEvent );
-          TimerSetValue( &STxTimer,  (sys.stdc*1000-sys.power_time)); 
+          TimerSetValue( &STxTimer,  sys.stdc*1000); 
           TimerStart( &STxTimer);	
-					user_main_printf("Sensor will be awake after %d seconds",sys.stdc);
 			}
 			else
 			{
 			    led_off_bat();
-				  if(door_Status==0)
-					{
-					  TimerInit( &TxTimer, OnTxTimerEvent );
-            TimerSetValue( &TxTimer,  (sys.tdc*1000-sys.power_time)); 
-            TimerStart( &TxTimer);	
-					  user_main_printf("Sensor will be awake after %d seconds",sys.tdc);						
-					}
-					else
-					{
-			      TimerInit( &STxTimer, OnSTxTimerEvent );
-            TimerSetValue( &STxTimer,  (sys.stdc*1000-sys.power_time)); 
-            TimerStart( &STxTimer);		
-					  user_main_printf("Sensor will be awake after %d seconds",sys.stdc);						
-					}
+					TimerInit( &TxTimer, OnTxTimerEvent );
+          TimerSetValue( &TxTimer,  sys.tdc*1000); 
+          TimerStart( &TxTimer);	
 			}
 			reupload_time=0;
 			*task = _AT_IDLE;
@@ -1187,7 +1189,7 @@ case _AT_NRB:{
 				nb.uplink_flag = no_status;	
 								set_band_flag = 0;				
         TimerInit( &TxTimer, OnTxTimerEvent );
-        TimerSetValue( &TxTimer,  (sys.tdc*1000-sys.power_time)); 
+        TimerSetValue( &TxTimer,  sys.tdc*1000); 
         TimerStart( &TxTimer);	
 			  upload_Status=false;
 				imsi_check_flag=false;

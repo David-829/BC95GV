@@ -100,6 +100,7 @@ typedef enum
 	
 	_AT_NRB,			  //restart
 	_AT_NRB2,			  //restart
+	_AT_NRB3,			  //restart
 	_AT_URI,
 	_AT_ERROR,
   _AT_IDLE,
@@ -209,6 +210,7 @@ NB_TaskStatus nb_qdns_get(const char* param);
 NB_TaskStatus nb_csq_get(const char* param);
 NB_TaskStatus nb_nrb_run(const char* param);
 NB_TaskStatus nb_nrb2_run(const char* param);
+NB_TaskStatus nb_nrb3_run(const char* param);
 
 NB_TaskStatus nb_MQTT_config_set(const char* param);
 
@@ -625,6 +627,19 @@ static struct NBTASK NBTask[] =
 		.len_string 		= sizeof(AT NRB NEWLINE) - 1,
 		.time_out 			= 2000,
     .run 						= nb_nrb2_run,
+		.set						= nb_null_run,
+		.get						= nb_null_run,
+		.nb_cmd_status  = NB_IDIE,
+  },
+/**************** NRB3	****************/
+	{
+    .ATSendStr 			= AT NRB NEWLINE,
+		.ATRecStrOK  		= "REBOOTING",
+		.ATRecStrError  = "ERROR",
+		.cmd_num        = _AT_NRB3,
+		.len_string 		= sizeof(AT NRB NEWLINE) - 1,
+		.time_out 			= 2000,
+    .run 						= nb_nrb3_run,
 		.set						= nb_null_run,
 		.get						= nb_null_run,
 		.nb_cmd_status  = NB_IDIE,

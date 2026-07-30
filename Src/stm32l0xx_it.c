@@ -186,7 +186,7 @@ void USART4_5_IRQHandler(void)
 }
 
 /**
-
+/**
   * @brief This function handles DMA1 channel 2 and channel 3 interrupts.
   */
 void DMA1_Channel2_3_IRQHandler(void)

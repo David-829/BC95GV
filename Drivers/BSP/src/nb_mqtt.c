@@ -126,7 +126,7 @@ NB_TaskStatus nb_MQTT_sub_set(const char* param)
 	memset(buff,0,sizeof(buff));
 	strcat(buff,AT QMTSUB"=0,1,\"");
 	strcat(buff,(char*)user.subtopic);
-	strcat(buff,(char*)"\",1\n");
+	strcat(buff,(char*)"\",2\n");
 	
 	NBTask[_AT_MQTT_SUB].ATSendStr  = buff;
 	NBTask[_AT_MQTT_SUB].len_string = strlen(NBTask[_AT_MQTT_SUB].ATSendStr);
@@ -157,7 +157,7 @@ NB_TaskStatus nb_MQTT_pub_run(const char* param)
 NB_TaskStatus nb_MQTT_pub_set(const char* param)
 {
 	memset(buff,0,sizeof(buff));
-	strcat(buff,AT QMTPUB"=0,1,1,0,\"");
+	strcat(buff,AT QMTPUB"=0,1,2,0,\"");
 	strcat(buff,(char*)user.pubtopic);
 	strcat(buff,(char*)"\"\n");
 	
@@ -270,16 +270,7 @@ NB_TaskStatus nb_MQTT_uri_run(const char* param)
 	{
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_SUB_SUCC;	
 	}
-	else if(strstr((char*)nb.usart.data,QMTSUB": 0,1,0,0") != NULL)
-	{
-		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_SUB_SUCC;	
-	}
 	else if(strstr((char*)nb.usart.data,QMTPUB": 0,1,0") != NULL)
-	{
-	  user_main_printf("Received ACK");		
-		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_PUB_SUCC;
-	}
-	else if(strstr((char*)nb.usart.data,QMTPUB": 0,0,0") != NULL)
 	{
 		NBTask[_AT_MQTT_URI].nb_cmd_status = NB_PUB_SUCC;
 	}
